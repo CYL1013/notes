@@ -132,7 +132,16 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
 #editor[data-tb="dock"][data-edge="top"] #sheet { top: 64px; }
 #editor[data-tb="dock"]:not([data-edge="top"]) #edTop { bottom: 0; }
 #editor[data-tb="dock"]:not([data-edge="top"]) #toolbar { position: absolute; transition: none; }
-#editor[data-edge="bottom"] #toolbar { left: 50%; bottom: 8px; transform: translateX(-50%); }
+#editor[data-edge="bottom"] #toolbar { left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100% - 16px); bottom: 8px; transform: none; }
+#editor[data-edge="bottom"] #tg { width: auto; flex: 0 1 auto; min-width: 0; }
+.cdot { display: block; width: 24px; height: 24px; border-radius: 50%; background: var(--c, #1b2420); border: 2px solid var(--glass); box-shadow: 0 0 0 1.5px var(--fg); }
+.hstrip { display: flex; height: 34px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+.hstrip button { flex: 1; min-width: 0; min-height: 0; height: 34px; padding: 0; border: 0; border-radius: 0; background: var(--c); }
+.hstrip button[aria-pressed="true"] { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 4px rgba(0,0,0,.5); }
+.nchips { display: flex; gap: 8px; }
+.nchips .sw { width: 30px; height: 30px; min-width: 30px; min-height: 30px; }
+.wheel { display: block; margin: 0 auto; width: 260px; height: 260px; touch-action: none; }
+.hsvread { display: flex; gap: 12px; justify-content: center; align-items: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 #editor[data-edge="bottom"] #sheet { bottom: 64px; }
 #editor[data-edge="bottom"] #pager { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
 #editor[data-edge="left"] #toolbar, #editor[data-edge="right"] #toolbar { top: 50%; transform: translateY(-50%); flex-direction: column; padding: 4px; }
@@ -142,7 +151,7 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
 #editor[data-edge="right"] #sheet { right: 64px; }
 #editor[data-edge="left"] #drawer { left: 74px; }
 #editor[data-edge="left"] #pager, #editor[data-edge="right"] #pager { max-width: calc(100% - 140px); }
-#editor[data-edge="left"] #tg, #editor[data-edge="right"] #tg { flex-direction: column; width: 40px; height: 204px; overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; touch-action: pan-y; }
+#editor[data-edge="left"] #tg, #editor[data-edge="right"] #tg { flex-direction: column; width: 40px; height: auto; max-height: calc(100vh - 190px); overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; touch-action: pan-y; }
 #editor[data-edge="left"] #tg[data-l="1"], #editor[data-edge="right"] #tg[data-l="1"] { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px); mask-image: linear-gradient(to bottom, transparent 0, #000 14px); }
 #editor[data-edge="left"] #tg[data-r="1"], #editor[data-edge="right"] #tg[data-r="1"] { -webkit-mask-image: linear-gradient(to top, transparent 0, #000 14px); mask-image: linear-gradient(to top, transparent 0, #000 14px); }
 #editor[data-edge="left"] #tg[data-l="1"][data-r="1"], #editor[data-edge="right"] #tg[data-l="1"][data-r="1"] { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); }
@@ -153,7 +162,7 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
 .ibtn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border: 0; }
 .ibtn .dot { position: absolute; right: 5px; bottom: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--c, transparent); border: 1.5px solid var(--glass); box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
 .title { border: 0; background: transparent; font-weight: 600; max-width: 22vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 10px 0 4px; min-height: 40px; }
-#tg { display: flex; gap: 1px; align-items: center; overflow-x: auto; scrollbar-width: none; width: 204px; flex: none; touch-action: pan-x; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+#tg { display: flex; gap: 1px; align-items: center; overflow-x: auto; scrollbar-width: none; width: 245px; flex: none; touch-action: pan-x; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
 #tg > button { scroll-snap-align: start; }
 #tg[data-l="1"] { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px); mask-image: linear-gradient(to right, transparent 0, #000 14px); }
 #tg[data-r="1"] { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 14px); mask-image: linear-gradient(to left, transparent 0, #000 14px); }
@@ -286,7 +295,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
   <div id="sheet"><canvas id="base"></canvas><canvas id="live"></canvas></div>
   <div id="edTop">
     <div id="leftPill" class="pill glass"><button id="back" type="button" class="ibtn" aria-label="返回筆記庫"></button><button id="titleBtn" type="button" class="title" aria-label="重新命名"></button></div>
-    <div id="toolbar" class="pill glass"><span id="grip" role="img" aria-label="拖曳工具列"><i></i></span><div id="tg" role="group" aria-label="工具"></div><span class="sep"></span><button id="tbPin" type="button" class="ibtn" aria-label="固定工具列"></button></div>
+    <div id="toolbar" class="pill glass"><span id="grip" role="img" aria-label="拖曳工具列"><i></i></span><div id="tg" role="group" aria-label="工具"></div><span class="sep"></span><button id="colorBtn" type="button" class="ibtn" aria-label="顏色"><span class="cdot"></span></button></div>
     <div id="rightPill" class="pill glass"><button id="undo" type="button" class="ibtn" aria-label="復原" disabled></button><button id="redo" type="button" class="ibtn" aria-label="重做" disabled></button><button id="edMore" type="button" class="ibtn" aria-label="更多"></button></div>
   </div>
   <div id="pop" class="glass" hidden></div>
@@ -1953,7 +1962,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     orderedTools().forEach(function (t) {
       if (t[4] && SET.show[t[4]] === false) return;
       var b = h('button', { type: 'button', class: 'ibtn', 'data-tool': t[3] === 'tool' ? t[0] : null, 'data-tg': t[3] !== 'tool' ? t[0] : null, 'aria-label': t[1], title: t[1], onclick: function () { onTool(t, b); } },
-        h('span', { html: svg(t[2]), style: 'display:grid' }), (t[0] === 'pen' || t[0] === 'hl' || t[0] === 'shape' || t[0] === 'text' || t[0] === 'icon') ? h('i', { class: 'dot' }) : null);
+        h('span', { html: svg(t[2]), style: 'display:grid' }), null);
       gp.append(b);
     });
     syncUI(); tgFade();
@@ -2045,13 +2054,93 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
   }
   function samplePts() { var pts = [], i; for (i = 0; i <= 40; i++) pts.push([20 + i * 6, 22 + Math.sin(i / 40 * Math.PI * 2) * 10, 0.3 + 0.5 * Math.sin(i / 40 * Math.PI)]); return pts; }
 
+  var CT = ['pen', 'hl', 'shape', 'measure', 'text', 'icon'];
+  function colorKey() { return CT.indexOf(A.tool) >= 0 ? A.tool : 'pen'; }
+  function curColor() {
+    if (A.tool === 'select' && A.sel.length) { var o = selObjs()[0]; if (o && o.color) return o.color; }
+    return TS[colorKey()].color;
+  }
+  function setCurColor(v) {
+    if (A.tool === 'select' && A.sel.length) setSelStyle({ color: v }); else TS[colorKey()].color = v;
+    syncColorBtn();
+  }
+  function syncColorBtn() {
+    var b = $('#colorBtn'); if (!b) return; var c = curColor();
+    b.style.setProperty('--c', c === INK && CV.dark ? '#eceee9' : c);
+  }
+  function hexToHsv(hx) {
+    var r = parseInt(hx.slice(1, 3), 16) / 255, g = parseInt(hx.slice(3, 5), 16) / 255, b = parseInt(hx.slice(5, 7), 16) / 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, hh = 0;
+    if (d) { if (mx === r) hh = ((g - b) / d) % 6; else if (mx === g) hh = (b - r) / d + 2; else hh = (r - g) / d + 4; hh *= 60; if (hh < 0) hh += 360; }
+    return { h: hh, s: mx ? d / mx : 0, v: mx };
+  }
+  function hsvToHex(hh, sv, v) {
+    var c = v * sv, x = c * (1 - Math.abs((hh / 60) % 2 - 1)), m = v - c, r = 0, g = 0, b = 0, k = Math.floor(hh / 60) % 6;
+    if (k === 0) { r = c; g = x; } else if (k === 1) { r = x; g = c; } else if (k === 2) { g = c; b = x; } else if (k === 3) { g = x; b = c; } else if (k === 4) { r = x; b = c; } else { r = c; b = x; }
+    function hx(q) { var t = Math.round((q + m) * 255).toString(16); return t.length < 2 ? '0' + t : t; }
+    return '#' + hx(r) + hx(g) + hx(b);
+  }
+  function colorPanel() {
+    var cur = curColor(), hsv = hexToHsv(/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#1b2420'), out = [];
+    var strip = h('div', { class: 'hstrip' }), i;
+    for (i = 0; i < 18; i++) {
+      (function (hue) {
+        var hx = hsvToHex(hue, 0.9, 0.95);
+        strip.append(h('button', { type: 'button', class: 'hue', 'data-c': hx, 'aria-label': '色相 ' + hue, 'aria-pressed': String(Math.abs(hsv.h - hue) < 10 && hsv.s > 0.4 && hsv.v > 0.5), style: '--c:' + hx, onclick: function () { setCurColor(hx); syncUI(); repop(); } }));
+      })(i * 20);
+    }
+    var nch = h('div', { class: 'nchips' });
+    [[INK, '黑'], ['#495057', '深灰'], ['#868e96', '灰'], ['#ced4da', '淺灰'], ['#ffffff', '白']].forEach(function (x) {
+      var b = h('button', { type: 'button', class: 'sw', 'data-c': x[0], 'aria-label': x[1], 'aria-pressed': String(cur === x[0]), onclick: function () { setCurColor(x[0]); syncUI(); repop(); } }, h('i'));
+      b.firstChild.style.setProperty('--c', x[0] === INK && CV.dark ? '#eceee9' : x[0]); nch.append(b);
+    });
+    out.push(strip, nch);
+    var SZ = 260, CX = 130, OR = 124, RW = 22, IR = OR - RW, HALF = Math.floor((IR - 8) / Math.SQRT2), cv = h('canvas', { class: 'wheel', width: SZ * 2, height: SZ * 2 }), cx = cv.getContext('2d');
+    var read = h('div', { class: 'hsvread' });
+    function paint() {
+      cx.setTransform(2, 0, 0, 2, 0, 0); cx.clearRect(0, 0, SZ, SZ);
+      cx.lineWidth = RW + 1;
+      for (var a = 0; a < 360; a++) {
+        cx.beginPath(); cx.strokeStyle = 'hsl(' + a + ',100%,50%)';
+        cx.arc(CX, CX, OR - RW / 2, (a - 90 - 0.8) * Math.PI / 180, (a - 90 + 0.8) * Math.PI / 180); cx.stroke();
+      }
+      var x0 = CX - HALF, y0 = CX - HALF, sd = HALF * 2, g1 = cx.createLinearGradient(x0, 0, x0 + sd, 0);
+      g1.addColorStop(0, '#fff'); g1.addColorStop(1, 'hsl(' + hsv.h + ',100%,50%)'); cx.fillStyle = g1; cx.fillRect(x0, y0, sd, sd);
+      var g2 = cx.createLinearGradient(0, y0, 0, y0 + sd); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, '#000'); cx.fillStyle = g2; cx.fillRect(x0, y0, sd, sd);
+      var ang = (hsv.h - 90) * Math.PI / 180, rm = OR - RW / 2;
+      cx.save(); cx.translate(CX + Math.cos(ang) * rm, CX + Math.sin(ang) * rm); cx.rotate(ang);
+      cx.fillStyle = hsvToHex(hsv.h, 1, 1); cx.strokeStyle = '#fff'; cx.lineWidth = 2.5; cx.beginPath(); cx.rect(-3.5, -RW / 2 - 1, 7, RW + 2); cx.fill(); cx.stroke();
+      cx.strokeStyle = 'rgba(0,0,0,.55)'; cx.lineWidth = 1; cx.stroke(); cx.restore();
+      var mx = x0 + hsv.s * sd, my = y0 + (1 - hsv.v) * sd;
+      cx.beginPath(); cx.arc(mx, my, 6.5, 0, Math.PI * 2); cx.strokeStyle = '#fff'; cx.lineWidth = 2.5; cx.stroke(); cx.strokeStyle = 'rgba(0,0,0,.55)'; cx.lineWidth = 1; cx.stroke();
+      var hx = hsvToHex(hsv.h, hsv.s, hsv.v), sw = h('i', { style: 'display:inline-block;width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.3);background:' + hx });
+      read.replaceChildren(sw, h('span', { text: 'H ' + Math.round(hsv.h) }), h('span', { text: 'S ' + Math.round(hsv.s * 100) }), h('span', { text: 'V ' + Math.round(hsv.v * 100) }), h('span', { text: hx }));
+    }
+    var mode = null;
+    function upd(e) {
+      var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * SZ / r.width, y = (e.clientY - r.top) * SZ / r.height;
+      if (mode === 'ring') hsv.h = ((Math.atan2(y - CX, x - CX) * 180 / Math.PI + 90) % 360 + 360) % 360;
+      else { hsv.s = clamp((x - (CX - HALF)) / (HALF * 2), 0, 1); hsv.v = 1 - clamp((y - (CX - HALF)) / (HALF * 2), 0, 1); }
+      setCurColor(hsvToHex(hsv.h, hsv.s, hsv.v)); paint();
+    }
+    cv.addEventListener('pointerdown', function (e) {
+      var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * SZ / r.width - CX, y = (e.clientY - r.top) * SZ / r.height - CX, d = Math.hypot(x, y);
+      if (d >= IR - 4 && d <= OR + 6) mode = 'ring'; else if (Math.abs(x) <= HALF + 8 && Math.abs(y) <= HALF + 8) mode = 'sv'; else return;
+      e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) {} upd(e);
+    });
+    cv.addEventListener('pointermove', function (e) { if (mode) { e.preventDefault(); upd(e); } });
+    function up() { if (mode) { mode = null; syncUI(); } }
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    paint(); out.push(cv, read);
+    return out;
+  }
   function popContent(id) {
+    if (id === 'color') return colorPanel();
     var out = [], pv;
     if (id === 'pen') {
       var c = TS.pen;
       pv = prevCanvas(function (cx) { drawStroke(cx, { tool: 'pen', kind: c.kind, color: c.color, w: c.w, dash: c.dash, pr: true, pts: samplePts() }); });
       out.push(lbl('筆種'), segRow(PENKINDS, function () { c.kind = TS.pen.kind; return c.kind; }, function (v) { c.kind = v; }));
-      out.push(lbl('顏色'), colorRow(PALETTE, function () { return c.color; }, function (v) { c.color = v; }, true));
       out.push(lbl('粗細')); sizeBlock(c, 'pen', 0.5, 20, pv).forEach(function (x) { out.push(x); }); out.push(pv);
       out.push(lbl('線條'), segRow(DASHES, function () { return c.dash; }, function (v) { c.dash = v; }));
       out.push(lbl('平滑'), sliderRow(0, 1, 0.1, function () { return SET.smooth; }, function (v) { SET.smooth = v; }, null, function (v) { return Math.round(v * 100) + '%'; }));
@@ -2059,7 +2148,6 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     } else if (id === 'hl') {
       var hc = TS.hl;
       pv = prevCanvas(function (cx) { drawStroke(cx, { tool: 'hl', color: hc.color, w: hc.w, dash: hc.dash, pts: samplePts() }); });
-      out.push(lbl('顏色'), colorRow(HLPAL, function () { return hc.color; }, function (v) { hc.color = v; }, true));
       out.push(lbl('粗細')); sizeBlock(hc, 'hl', 4, 48, pv).forEach(function (x) { out.push(x); }); out.push(pv);
       out.push(lbl('線條'), segRow(DASHES, function () { return hc.dash; }, function (v) { hc.dash = v; }));
     } else if (id === 'eraser') {
@@ -2073,7 +2161,6 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
       var sc = TS.shape;
       pv = prevCanvas(function (cx) { drawShape(cx, { kind: 'ellipse', x1: 100, y1: 8, x2: 180, y2: 36, color: sc.color, w: sc.w, dash: sc.dash }); });
       out.push(lbl('圖形'), segRow(SHAPES, function () { return sc.kind; }, function (v) { sc.kind = v; }));
-      out.push(lbl('顏色'), colorRow(PALETTE, function () { return sc.color; }, function (v) { sc.color = v; }, true));
       out.push(lbl('粗細')); sizeBlock(sc, 'shape', 0.5, 20, pv).forEach(function (x) { out.push(x); }); out.push(pv);
       out.push(lbl('線條'), segRow(DASHES, function () { return sc.dash; }, function (v) { sc.dash = v; }));
       if (sc.kind === 'table') { out.push(lbl('列數'), sliderRow(1, 12, 1, function () { return TS.table.rows; }, function (v) { TS.table.rows = v; })); out.push(lbl('欄數'), sliderRow(1, 12, 1, function () { return TS.table.cols; }, function (v) { TS.table.cols = v; })); }
@@ -2083,23 +2170,20 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
       out.push(h('button', { type: 'button', class: 'primary', onclick: function () { A.calib = true; closePop(); toast('沿著已知尺寸拉一條線'); }, text: mp.scale ? '重新校準' : '校準比例' }));
       if (mp.scale) out.push(h('button', { type: 'button', onclick: function () { delete mp.scale; DIMSCALE = null; dirty(); sched(true); repop(); }, text: '清除比例' }));
       out.push(lbl('單位'), segRow([['mm', '毫米'], ['cm', '公分']], function () { return mc.unit; }, function (v) { mc.unit = v; }));
-      out.push(lbl('顏色'), colorRow(PALETTE, function () { return mc.color; }, function (v) { mc.color = v; }, true));
       out.push(lbl('粗細'), sliderRow(1, 8, 0.5, function () { return mc.w; }, function (v) { mc.w = v; }));
       out.push(onceRow('measure'));
     } else if (id === 'text') {
       var tc = TS.text;
       out.push(lbl('字級'), sliderRow(12, 72, 1, function () { return tc.size; }, function (v) { tc.size = v; }));
-      out.push(lbl('顏色'), colorRow(PALETTE, function () { return tc.color; }, function (v) { tc.color = v; }, true));
     } else if (id === 'icon') {
       var ic = TS.icon, grid = h('div', { class: 'igrid' });
       Object.keys(ICONS).forEach(function (k) {
         grid.append(h('button', { type: 'button', 'aria-label': ICONS[k][0], 'aria-pressed': String(ic.name === k), onclick: function () { ic.name = k; syncUI(); repop(); toast('點一下紙面放上「' + ICONS[k][0] + '」'); } },
           h('span', { html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[k][1] + '"/></svg>', style: 'display:grid' })));
       });
-      out.push(lbl('顏色'), colorRow(PALETTE, function () { return ic.color; }, function (v) { ic.color = v; }, true), lbl('圖示（選好後點紙面放置，可拖曳、用右下角圓點縮放）'), grid);
+      out.push(lbl('圖示（選好後點紙面放置，可拖曳、用右下角圓點縮放）'), grid);
     } else if (id === 'selstyle') {
       var f = selObjs()[0] || {}, st = { color: f.color || INK, w: f.w || 2, dash: f.dash || 'solid', kind: f.kind || 'ball' };
-      out.push(lbl('顏色'), colorRow(PALETTE, function () { return st.color; }, function (v) { st.color = v; setSelStyle({ color: v }); }, true));
       out.push(lbl('粗細'), sliderRow(0.5, 24, 0.5, function () { return st.w; }, function (v) { st.w = v; }, function () { setSelStyle({ w: st.w }); }));
       out.push(lbl('線條'), segRow(DASHES, function () { return st.dash; }, function (v) { st.dash = v; setSelStyle({ dash: v }); }));
       if (selObjs().some(function (o) { return T(o) === 'stroke' && o.tool === 'pen'; })) out.push(lbl('筆種'), segRow(PENKINDS, function () { return st.kind; }, function (v) { st.kind = v; setSelStyle({ kind: v }); }));
@@ -2310,7 +2394,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     var sel = list.querySelector('[aria-pressed="true"]'); if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest' });
   }
   function buildTop() {
-    $('#back').innerHTML = svg('back'); $('#undo').innerHTML = svg('undo'); $('#redo').innerHTML = svg('redo'); $('#edMore').innerHTML = svg('more'); $('#tbPin').innerHTML = svg('pin');
+    $('#back').innerHTML = svg('back'); $('#undo').innerHTML = svg('undo'); $('#redo').innerHTML = svg('redo'); $('#edMore').innerHTML = svg('more');
     $('#searchIco').innerHTML = svg('search');
     $('#undo').onclick = undo; $('#redo').onclick = redo;
     $('#edMore').onclick = openEditMenu;
@@ -2318,7 +2402,8 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     $('#titleBtn').onclick = function () {
       askText('筆記名稱', A.note.title, '儲存').then(function (v) { if (v) { A.note.title = v; dirty(); refreshTop(); } });
     };
-    $('#tbPin').onclick = function () {
+    $('#colorBtn').onclick = function () { if (popFor === 'color') closePop(); else openPop('color', $('#colorBtn')); };
+    function togglePin() {
       closePop();
       if (SET.tb.mode === 'dock') { SET.tb.mode = 'float'; saveSettings(); applyTb(); toast('已改為懸浮，可以拖曳'); return; }
       var tb = $('#toolbar'), r = tb.getBoundingClientRect(), er = $('#editor').getBoundingClientRect();
@@ -2326,27 +2411,35 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
       Object.keys(d).forEach(function (k) { if (d[k] < d[best]) best = k; });
       SET.tb.mode = 'dock'; SET.tb.edge = best; saveSettings(); applyTb();
       toast('已固定在' + { top: '上', bottom: '下', left: '左', right: '右' }[best] + '側');
-    };
+    }
     var grip = $('#grip'), drag = null;
+    var gTap = { t: 0, x: 0, y: 0, moved: false };
     grip.addEventListener('pointerdown', function (e) {
+      gTap.x = e.clientX; gTap.y = e.clientY; gTap.moved = false;
       if (SET.tb.mode === 'dock') return;
       e.preventDefault(); closePop();
       var tb = $('#toolbar'), r = tb.getBoundingClientRect(), er = $('#editor').getBoundingClientRect();
       drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, er: er, w: r.width, h: r.height };
+      tb.style.left = (r.left - er.left) + 'px'; tb.style.top = (r.top - er.top) + 'px';
       tb.dataset.drag = '1'; try { grip.setPointerCapture(e.pointerId); } catch (_) {}
     });
     grip.addEventListener('pointermove', function (e) {
+      if (Math.hypot(e.clientX - gTap.x, e.clientY - gTap.y) > 6) gTap.moved = true;
       if (!drag) return;
       var x = clamp(e.clientX - drag.dx - drag.er.left, 0, Math.max(0, drag.er.width - drag.w)), y = clamp(e.clientY - drag.dy - drag.er.top, 0, Math.max(0, drag.er.height - drag.h));
       var tb = $('#toolbar'); tb.style.left = x + 'px'; tb.style.top = y + 'px'; SET.tb.x = x; SET.tb.y = y;
     });
     function endDrag() { if (!drag) return; drag = null; saveSettings(); }
-    grip.addEventListener('pointerup', endDrag); grip.addEventListener('pointercancel', endDrag);
+    grip.addEventListener('pointerup', function () {
+      endDrag();
+      if (gTap.moved) { gTap.t = 0; return; }
+      var t = now(); if (t - gTap.t < 450) { gTap.t = 0; togglePin(); } else gTap.t = t;
+    });
+    grip.addEventListener('pointercancel', endDrag);
   }
   function applyTb() {
     var ed = $('#editor'), tb = $('#toolbar');
     ed.dataset.tb = SET.tb.mode; ed.dataset.edge = SET.tb.mode === 'dock' ? (SET.tb.edge || 'top') : '';
-    $('#tbPin').setAttribute('aria-pressed', String(SET.tb.mode === 'dock'));
     if (SET.tb.mode === 'float' && SET.tb.x != null) {
       tb.dataset.drag = '1';
       var er = ed.getBoundingClientRect(), w = tb.offsetWidth || 400;
@@ -2363,7 +2456,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
       var b = document.querySelector('[data-tool="' + k + '"] .dot'); if (!b) return;
       var c = TS[k].color; b.style.setProperty('--c', c === INK && CV.dark ? '#eceee9' : c);
     });
-    refreshSelBar();
+    syncColorBtn(); refreshSelBar();
   }
   function refreshTop() {
     if (!A.note) return;
