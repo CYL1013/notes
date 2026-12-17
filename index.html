@@ -1454,7 +1454,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 12 版';
+  var APP_VER = '第 13 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -1467,6 +1467,11 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
   var HAS_PDF = true;
   var TYPE = { pen: '觸控筆', touch: '手指或電容筆', mouse: '滑鼠' };
   var infoLock = 0;
+  var noteT = 0;
+  function statusNote(msg) {
+    infoLock = now() + 1800; var el = $('#info'); if (!el) return; el.textContent = msg;
+    clearTimeout(noteT); noteT = setTimeout(function () { if (now() >= infoLock) el.textContent = ''; }, 1900);
+  }
   function ignoredNote(reason) {
     infoLock = now() + 2500;
     var el = $('#info'); el.textContent = '略過了一次接觸：' + reason;
@@ -1538,7 +1543,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
           var ddx = cx - g.cx, ddy = cy - g.cy; lk.dx = (lk.dx || 0) + 0; lk.sx = lk.sx === undefined ? g.cx : lk.sx; lk.sy = lk.sy === undefined ? g.cy : lk.sy;
           var tdx = cx - lk.sx, tdy = cy - lk.sy;
           if (Math.hypot(tdx, tdy) < 10) return;
-          lk.ax = Math.abs(tdx) >= Math.abs(tdy) ? 'x' : 'y';
+          lk.ax = Math.abs(tdx) >= Math.abs(tdy) ? 'x' : 'y'; dlog('pan: locked ' + lk.ax); statusNote('單指平移：' + (lk.ax === 'x' ? '橫向' : '直向'));
         }
         if (lk.ax === 'x') cy = g.cy; else cx = g.cx;
       }
@@ -1550,7 +1555,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
   }
   function startGesture(e) {
     if (cur && cur.type === 'touch') { cancelCur(); }
-    gesture = true;
+    gesture = true; dlog('gesture: start, fingers=' + tpos.size + ', tool=' + A.tool); statusNote('手指移動畫面中');
     try { live.setPointerCapture(e.pointerId); } catch (_) {}
     var ts = Array.from(tpos.values());
     if (!GS) GS = { t0: ts.length ? Math.min.apply(null, ts.map(function (v) { return v.t; })) : now(), maxN: 0, moved: 0 };
@@ -1635,6 +1640,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
   function begin(e) {
     var w = toWorld(e), tool = A.tool, pg = P(), tmpEr = false;
     if (e.pointerType === 'pen' && SET.penBtn !== false && (e.buttons & 2 || e.buttons & 32) && (tool === 'pen' || tool === 'hl')) { tool = 'eraser'; tmpEr = true; }
+    if (e.pointerType === 'touch' && (tool === 'pen' || tool === 'hl')) statusNote('手指正在書寫。要用手指移動畫面：設定 → 書寫 → 手掌防誤觸 → 只用筆畫');
     cur = { tool: tool, tmp: tmpEr, id: e.pointerId, type: e.pointerType, t: now(), t0: now(), travel: 0, px: e.clientX, py: e.clientY, sx: w.sx, sy: w.sy };
     try { live.setPointerCapture(e.pointerId); } catch (_) {}
     setInfo(e);
