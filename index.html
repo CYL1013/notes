@@ -434,7 +434,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
       { tool: 'hl', color: '#ffd43b', w: 14, dash: 'solid' }
     ],
     show: { hl: true, eraser: true, shape: true, measure: true, text: true, icon: true, select: true, image: true, voice: true, ruler: true, level: true, pan: true },
-    tapGest: true, snap: true, smooth: 0.5, selMode: 'rect', penBtn: true, order: null, tilt: 0.5, focusHold: true, theme: { id: 'default' },
+    tapGest: true, snap: true, smooth: 0.5, selMode: 'rect', penBtn: true, order: null, tilt: 0.5, focusHold: true, zoomOnly: true, theme: { id: 'default' },
     sizes: { pen: [1, 2, 3.5, 6, 10], hl: [8, 14, 20, 28, 38], shape: [1, 2, 3, 5, 8] },
     once: { eraser: true, shape: true, measure: true },
     page: { k: 'A4', w: 794, h: 1123 },
@@ -1453,7 +1453,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 9 版（2026-12-18）';
+  var APP_VER = '第 10 版（2026-12-18）';
   var SECURE = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   var HAS_PDF = true;
   var TYPE = { pen: '觸控筆', touch: '手指或電容筆', mouse: '滑鼠' };
@@ -1522,7 +1522,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     var d = pts.length > 1 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
     if (GS && g.n === pts.length) GS.moved += Math.hypot(cx - g.cx, cy - g.cy) + Math.abs(d - g.d);
     if (g.n === pts.length) {
-      if ((A.tool === 'pan' || A.focus) && pts.length > 1) { cx = g.cx; cy = g.cy; }
+      if (SET.zoomOnly !== false && pts.length > 1) { cx = g.cx; cy = g.cy; }
       var r = live.getBoundingClientRect(), ratio = (g.d && d) ? d / g.d : 1, ns = clamp(view.s * ratio, 0.25, 6);
       var wx = (g.cx - r.left - view.x) / view.s, wy = (g.cy - r.top - view.y) / view.s;
       view.s = ns; view.x = cx - r.left - wx * ns; view.y = cy - r.top - wy * ns; schedView();
@@ -1829,7 +1829,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     if (gesture || (cur && cur.type === 'pen')) { TP = null; return; }
     var ts = directTouches(e); if (ts.length < 2) return;
     e.preventDefault();
-    var n = tpRead(ts); if (A.tool === 'pan' || A.focus) { n.cx = TP.cx; n.cy = TP.cy; }
+    var n = tpRead(ts); if (SET.zoomOnly !== false) { n.cx = TP.cx; n.cy = TP.cy; }
     var r = live.getBoundingClientRect(), ratio = (TP.d && n.d) ? n.d / TP.d : 1, ns = clamp(view.s * ratio, 0.25, 6);
     var wx = (TP.cx - r.left - view.x) / view.s, wy = (TP.cy - r.top - view.y) / view.s;
     view.s = ns; view.x = n.cx - r.left - wx * ns; view.y = n.cy - r.top - wy * ns; TP = n; schedView(); setInfo(e);
@@ -1838,7 +1838,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
   live.addEventListener('touchend', tpEnd); live.addEventListener('touchcancel', tpEnd);
   live.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   /* hold one finger still for 0.5 s: hide / show every control, leaving only the canvas */
-  var HOLDF = null;
+  var HOLDF = null, HOLDT = null, lastFocusT = 0;
   function clearHoldF() { if (HOLDF) { clearTimeout(HOLDF.t); HOLDF = null; } }
   function setFocus(on) {
     var ed = $('#editor'), b0 = sheet.getBoundingClientRect();
@@ -1850,16 +1850,17 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     if (on) toast('只顯示畫布：手指不動按住 0.5 秒可恢復');
   }
   function fireFocus() {
-    HOLDF = null; if (!A.note || SET.focusHold === false) return;
+    HOLDF = null; HOLDT = null; if (!A.note || SET.focusHold === false) return;
+    if (now() - lastFocusT < 900) return;
     if (!A.focus && A.lastPen && now() - A.lastPen < 2000) { dlog('hold: blocked (pen used within 2s)'); return; }
     dlog('hold: fired, focus -> ' + (!A.focus));
     if (cur && cur.type === 'touch') cancelCur();
     gesture = false; tpos.clear(); g = null; GS = null; TP = null;
-    setFocus(!A.focus);
+    lastFocusT = now(); setFocus(!A.focus);
   }
   var TDN = {};
   live.addEventListener('pointerdown', function (e) {
-    clearHoldF();
+    clearHoldF(); if (e.pointerType !== 'touch') clearHoldT();
     var tn = now(); Object.keys(TDN).forEach(function (k) { if (tn - TDN[k] > 3000) delete TDN[k]; });
     if (e.pointerType === 'touch') TDN[e.pointerId] = tn;
     if (!A.note || e.pointerType !== 'touch') return;
@@ -1874,7 +1875,19 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
   live.addEventListener('pointerup', tdn); live.addEventListener('pointercancel', tdn);
   live.addEventListener('pointermove', function (e) { if (HOLDF && e.pointerId === HOLDF.id && Math.hypot(e.clientX - HOLDF.x, e.clientY - HOLDF.y) > 14) { dlog('hold: cancelled (finger moved)'); clearHoldF(); } });
   live.addEventListener('pointerup', function () { if (HOLDF) dlog('hold: cancelled (finger lifted)'); clearHoldF(); }); live.addEventListener('pointercancel', function () { if (HOLDF) dlog('hold: cancelled (system cancel)'); clearHoldF(); });
-  live.addEventListener('touchstart', function (e) { if (e.touches.length > 1) clearHoldF(); }, { passive: true });
+  function clearHoldT() { if (HOLDT) { clearTimeout(HOLDT.t); HOLDT = null; } }
+  live.addEventListener('touchstart', function (e) {
+    clearHoldT();
+    if (e.touches.length > 1) { clearHoldF(); return; }
+    if (!A.note || SET.focusHold === false) return;
+    var t0 = e.touches[0]; if (!t0 || t0.touchType === 'stylus') return;
+    HOLDT = { x: t0.clientX, y: t0.clientY, t: setTimeout(fireFocus, 500) }; dlog('hold(touch): armed');
+  }, { passive: true });
+  live.addEventListener('touchmove', function (e) {
+    if (!HOLDT) return; var t0 = e.touches[0];
+    if (e.touches.length > 1 || (t0 && Math.hypot(t0.clientX - HOLDT.x, t0.clientY - HOLDT.y) > 14)) { dlog('hold(touch): cancelled (moved)'); clearHoldT(); }
+  }, { passive: true });
+  live.addEventListener('touchend', clearHoldT, { passive: true }); live.addEventListener('touchcancel', clearHoldT, { passive: true });
   window.addEventListener('blur', function () { if (cur) endCur(false); tpos.clear(); gesture = false; GS = null; });
   /* the lift-off event can land outside the canvas or be lost; close the stroke anyway */
   window.addEventListener('pointerup', function (e) { if (e.target !== live && cur && e.pointerId === cur.id) finish(e, false); }, true);
@@ -3009,6 +3022,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
         chk('hold', '停筆約 0.7 秒自動拉直線、辨識圖形', true),
         chk('tapGest', '手勢快捷：兩指輕點復原、三指輕點重做、手指連點兩下切換橡皮擦', true),
         chk('snap', '移動物件時對齊其他物件', true),
+        chk('zoomOnly', '雙指只縮放（平移請用單指）', true),
         chk('focusHold', '手指不動按住 0.5 秒：只顯示畫布（再按一次恢復）', true)
       ]),
       grp('theme', '主題', false, [
