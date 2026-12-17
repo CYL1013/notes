@@ -1,5 +1,5 @@
 /* 手寫筆記 service worker：App 本體快取後離線可開，有網路時在背景更新。 */
-const CACHE = 'handwriting-notes-v2';
+const CACHE = 'handwriting-notes-v9';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'pdf.min.js', 'pdf.worker.min.js'];
 
 self.addEventListener('install', (e) => {
@@ -19,6 +19,17 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // 上傳到自己伺服器的請求不經過快取
+  const isPage = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
+  if (isPage) {
+    /* 主程式：有網路就抓最新的，抓不到才用快取 */
+    e.respondWith(
+      fetch(req, { cache: 'no-cache' }).then((res) => {
+        if (res && res.ok) { const c = res.clone(); caches.open(CACHE).then((cache) => cache.put(req, c)); }
+        return res;
+      }).catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match('index.html')) || Response.error())
+    );
+    return;
+  }
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(req, { ignoreSearch: true });

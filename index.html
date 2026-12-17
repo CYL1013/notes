@@ -1453,6 +1453,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
+  var APP_VER = '第 9 版（2026-12-18）';
   var SECURE = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   var HAS_PDF = true;
   var TYPE = { pen: '觸控筆', touch: '手指或電容筆', mouse: '滑鼠' };
@@ -1850,20 +1851,29 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
   }
   function fireFocus() {
     HOLDF = null; if (!A.note || SET.focusHold === false) return;
-    if (!A.focus && A.lastPen && now() - A.lastPen < 4000) return;
+    if (!A.focus && A.lastPen && now() - A.lastPen < 2000) { dlog('hold: blocked (pen used within 2s)'); return; }
+    dlog('hold: fired, focus -> ' + (!A.focus));
     if (cur && cur.type === 'touch') cancelCur();
     gesture = false; tpos.clear(); g = null; GS = null; TP = null;
     setFocus(!A.focus);
   }
+  var TDN = {};
   live.addEventListener('pointerdown', function (e) {
     clearHoldF();
-    if (!A.note || e.pointerType !== 'touch' || SET.focusHold === false) return;
-    if (tpos.size > 1 || penActive() || (e.width > 40 && e.height > 40)) return;
-    if (cur && cur.type === 'touch' && (cur.travel || 0) > 8) return;
+    var tn = now(); Object.keys(TDN).forEach(function (k) { if (tn - TDN[k] > 3000) delete TDN[k]; });
+    if (e.pointerType === 'touch') TDN[e.pointerId] = tn;
+    if (!A.note || e.pointerType !== 'touch') return;
+    if (SET.focusHold === false) { dlog('hold: disabled in settings'); return; }
+    if (Object.keys(TDN).length > 1) { dlog('hold: not armed (more than one finger)'); return; }
+    if (penActive()) { dlog('hold: not armed (pen nearby)'); return; }
+    if (e.width > 40 && e.height > 40) { dlog('hold: not armed (large contact)'); return; }
     HOLDF = { id: e.pointerId, x: e.clientX, y: e.clientY, t: setTimeout(fireFocus, 500) };
+    dlog('hold: armed');
   });
-  live.addEventListener('pointermove', function (e) { if (HOLDF && e.pointerId === HOLDF.id && Math.hypot(e.clientX - HOLDF.x, e.clientY - HOLDF.y) > 8) clearHoldF(); });
-  live.addEventListener('pointerup', clearHoldF); live.addEventListener('pointercancel', clearHoldF);
+  function tdn(e) { delete TDN[e.pointerId]; }
+  live.addEventListener('pointerup', tdn); live.addEventListener('pointercancel', tdn);
+  live.addEventListener('pointermove', function (e) { if (HOLDF && e.pointerId === HOLDF.id && Math.hypot(e.clientX - HOLDF.x, e.clientY - HOLDF.y) > 14) { dlog('hold: cancelled (finger moved)'); clearHoldF(); } });
+  live.addEventListener('pointerup', function () { if (HOLDF) dlog('hold: cancelled (finger lifted)'); clearHoldF(); }); live.addEventListener('pointercancel', function () { if (HOLDF) dlog('hold: cancelled (system cancel)'); clearHoldF(); });
   live.addEventListener('touchstart', function (e) { if (e.touches.length > 1) clearHoldF(); }, { passive: true });
   window.addEventListener('blur', function () { if (cur) endCur(false); tpos.clear(); gesture = false; GS = null; });
   /* the lift-off event can land outside the canvas or be lost; close the stroke anyway */
@@ -3025,14 +3035,15 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
         h('div', { class: 'row' },
           h('button', { type: 'button', onclick: openRawTest, text: '原始輸入測試' }),
           h('button', { type: 'button', onclick: openDiag, text: '輸入診斷' })),
-        persistInfo
+        persistInfo,
+        h('div', { class: 'note', id: 'appVer', text: '版本：' + APP_VER })
       ])
     ]);
   }
 
   function openDiag() {
     var txt = DLOG.length ? DLOG.join('\n') : '還沒有記錄。回到編輯畫面寫幾筆，再回來看這裡。';
-    var sum = '落筆：筆 ' + (STAT.down.pen || 0) + '・手指或電容筆 ' + (STAT.down.touch || 0) + '・滑鼠 ' + (STAT.down.mouse || 0) +
+    var sum = '版本 ' + APP_VER + '\n落筆：筆 ' + (STAT.down.pen || 0) + '・手指或電容筆 ' + (STAT.down.touch || 0) + '・滑鼠 ' + (STAT.down.mouse || 0) +
       ' ／ 抬筆 ' + STAT.up + ' ／ 系統中斷 ' + STAT.cancel + ' ／ 被略過 ' + STAT.ignored + ' ／ 實際記錄的筆畫 ' + STAT.committed;
     var pre = h('pre', { text: txt });
     pre.style.cssText = 'margin:0;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-all;max-height:50vh;overflow:auto;user-select:text;-webkit-user-select:text;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)';
@@ -3388,7 +3399,16 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     $('#homeSet').onclick = openSettings;
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_) {}
     await loadAll(); renderHome(); installHint(); netState(); updateQueueChip();
-    if ('serviceWorker' in navigator && SECURE) navigator.serviceWorker.register('sw.js').catch(function () {});
+    if ('serviceWorker' in navigator && SECURE) navigator.serviceWorker.register('sw.js').then(function (reg) {
+      var hadCtl = !!navigator.serviceWorker.controller;
+      function chk() { try { reg.update(); } catch (_) {} }
+      chk(); document.addEventListener('visibilitychange', function () { if (!document.hidden) chk(); });
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadCtl) { hadCtl = true; return; }
+        if (A.note) { window.__pendingReload = true; toast('有新版本，回到首頁後會自動更新'); } else location.reload();
+      });
+      setInterval(function () { if (window.__pendingReload && !A.note) location.reload(); }, 1500);
+    }).catch(function () {});
     window.__app = { A: A, TS: TS, RUL: RUL, P: function () { return A.note && P(); }, exportNote: exportNote, enqueue: enqueue, flushQueue: flushQueue, getSET: function () { return SET; }, getView: function () { return view; }, recognize: recognize, importFiles: importFiles, CVname: function () { return CV.name; } };
   }
   start();
