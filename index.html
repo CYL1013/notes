@@ -123,7 +123,24 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
 #edTop { position: absolute; left: 0; right: 0; top: 0; z-index: 20; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 10px 12px; pointer-events: none; }
 #edTop > * { pointer-events: auto; }
 #leftPill, #rightPill { position: relative; z-index: 3; }
+details.grp { flex: none; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+details.grp > summary { list-style: none; padding: 0 14px; min-height: 46px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; cursor: pointer; }
+details.grp > summary::-webkit-details-marker { display: none; }
+details.grp > summary::after { content: '›'; font-size: 20px; color: var(--muted); transition: transform .15s; }
+details.grp[open] > summary::after { transform: rotate(90deg); }
+details.grp > .gb { padding: 2px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.tchip { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; height: auto; font-size: 13px; }
+.tchip[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
+.tsw { display: flex; height: 22px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(128,128,128,.35); }
+.tsw i { flex: 1; display: block; }
+.cpick { display: flex; flex-wrap: wrap; gap: 10px; }
+.cp { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.cp input { width: 40px; height: 40px; min-height: 40px; padding: 2px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
 #toolbar { z-index: 2; }
+#editor[data-focus="1"] > :not(#sheet) { opacity: 0 !important; pointer-events: none !important; transition: opacity .2s; }
+#editor[data-focus="1"] .pill, #editor[data-focus="1"] #edTop * { pointer-events: none !important; }
+#editor[data-focus="1"] #sheet { top: 0 !important; bottom: 0 !important; left: 0 !important; right: 0 !important; }
 #editor[data-tb="float"] #toolbar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); }
 #editor[data-tb="float"] #toolbar[data-drag="1"] { transform: none; max-width: calc(100% - 24px); }
 #editor[data-tb="dock"][data-edge="top"] #edTop { background: var(--glass); border-bottom: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); align-items: center; padding: 8px 12px; }
@@ -417,7 +434,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
       { tool: 'hl', color: '#ffd43b', w: 14, dash: 'solid' }
     ],
     show: { hl: true, eraser: true, shape: true, measure: true, text: true, icon: true, select: true, image: true, voice: true, ruler: true, level: true, pan: true },
-    tapGest: true, snap: true, smooth: 0.5, selMode: 'rect', penBtn: true, order: null,
+    tapGest: true, snap: true, smooth: 0.5, selMode: 'rect', penBtn: true, order: null, tilt: 0.5, focusHold: true, theme: { id: 'default' },
     sizes: { pen: [1, 2, 3.5, 6, 10], hl: [8, 14, 20, 28, 38], shape: [1, 2, 3, 5, 8] },
     once: { eraser: true, shape: true, measure: true },
     page: { k: 'A4', w: 794, h: 1123 },
@@ -605,6 +622,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
   }
   function dashArr(d, w) { if (d === 'dash') return [w * 3 + 6, w * 2 + 5]; if (d === 'dot') return [0.1, w * 2 + 4]; return null; }
 
+  function tk(st, pt) { return (st.kind === 'marker' || st.kind === 'calli') ? 1 : 1 + (st.tl || 0) * (pt[3] || 0) * 2; }
   function widthAt(st, pr) {
     if (st.kind === 'speed') return st.w * (0.3 + 1.4 * pr);
     if (st.kind === 'brush') return st.w * (0.25 + 1.6 * pr);
@@ -629,9 +647,10 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
       ctx.save(); ctx.strokeStyle = col;
       if (st.tool === 'hl') { ctx.globalAlpha = 0.35; ctx.lineWidth = st.w; }
       else {
-        var avg = 0.5; if (st.pr) { avg = 0; for (i = 0; i < p.length; i++) avg += p[i][2]; avg /= p.length; }
-        ctx.lineWidth = widthAt(st, avg);
-        if (st.kind === 'pencil') ctx.globalAlpha = 0.6;
+        var avg = 0.5, avgT = 0; if (st.pr) { avg = 0; for (i = 0; i < p.length; i++) avg += p[i][2]; avg /= p.length; }
+        for (i = 0; i < p.length; i++) avgT += (p[i][3] || 0); avgT /= p.length;
+        ctx.lineWidth = widthAt(st, avg) * (st.kind === 'marker' ? 1 : 1 + (st.tl || 0) * avgT * 2);
+        if (st.kind === 'pencil') ctx.globalAlpha = 0.6 - 0.28 * Math.min(1, (st.tl || 0) * avgT * 2);
         if (st.kind === 'marker') { ctx.globalAlpha = 0.82; ctx.lineCap = 'square'; }
       }
       if (dash) ctx.setLineDash(dash);
@@ -650,7 +669,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
       var last = i === nn - 1;
       var ex = last ? p[i][0] : (p[i][0] + p[i + 1][0]) / 2;
       var ey = last ? p[i][1] : (p[i][1] + p[i + 1][1]) / 2;
-      var lw = widthAt(st, p[i][2]);
+      var lw = widthAt(st, p[i][2]) * tk(st, p[i]);
       if (st.kind === 'calli') {
         var ca = Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]);
         lw = st.w * (0.22 + 1.0 * Math.abs(Math.sin(ca - 0.785)));
@@ -1032,6 +1051,34 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
   var bctx = base.getContext('2d'), lctx = live.getContext('2d');
   var dpr = 1, W = 0, Hh = 0, raf = 0, baseDirty = false;
 
+  var THEMES = [
+    { id: 'default', name: '預設（跟隨系統）', bg: '#f3f4f6', surface: '#ffffff', glass: '#ffffff' },
+    { id: 'snow', name: '雪白', bg: '#f3f4f6', surface: '#ffffff', glass: '#ffffff', accent: '#2f6fed' },
+    { id: 'sand', name: '米黃', bg: '#ece3cc', surface: '#f8f2e2', glass: '#f8f2e2', accent: '#b5651d' },
+    { id: 'mint', name: '薄荷', bg: '#d7e9df', surface: '#f1f8f4', glass: '#f1f8f4', accent: '#2b8a63' },
+    { id: 'sky', name: '天空藍', bg: '#d6e5f5', surface: '#f2f7fd', glass: '#f2f7fd', accent: '#1c64d8' },
+    { id: 'rose', name: '玫瑰', bg: '#f4dfe3', surface: '#fcf1f3', glass: '#fcf1f3', accent: '#d6336c' },
+    { id: 'graphite', name: '石墨', bg: '#17191c', surface: '#24272b', glass: '#24272b', accent: '#6ea0ff' },
+    { id: 'navy', name: '深藍夜', bg: '#0c1524', surface: '#16243b', glass: '#16243b', accent: '#74a7ff' },
+    { id: 'forest', name: '深林', bg: '#0d1813', surface: '#17271f', glass: '#17271f', accent: '#4cc38a' },
+    { id: 'violet', name: '紫暮', bg: '#181228', surface: '#261d3f', glass: '#261d3f', accent: '#b197fc' }
+  ];
+  function hexRgb(h0) { return [parseInt(h0.slice(1, 3), 16), parseInt(h0.slice(3, 5), 16), parseInt(h0.slice(5, 7), 16)]; }
+  function lumOf(h0) { var c = hexRgb(h0); return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255; }
+  function applyTheme() {
+    var T = SET.theme, root = document.documentElement, names = ['--bg', '--surface', '--glass', '--glass-line', '--fg', '--muted', '--line', '--accent', '--accent-soft', '--accent-fg', '--shadow', '--danger'];
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (!T || T.id === 'default') { names.forEach(function (n) { root.style.removeProperty(n); }); root.style.colorScheme = ''; if (meta) meta.setAttribute('content', '#f3f4f6'); return; }
+    var dark = (lumOf(T.bg) + lumOf(T.surface)) / 2 < 0.45, g = hexRgb(T.glass), ac = T.accent || (dark ? '#6ea0ff' : '#2f6fed'), a = hexRgb(ac);
+    var v = {
+      '--bg': T.bg, '--surface': T.surface, '--glass': 'rgba(' + g.join(',') + ',' + (dark ? .74 : .78) + ')',
+      '--glass-line': dark ? 'rgba(255,255,255,.12)' : 'rgba(20,24,30,.10)', '--fg': dark ? '#eceee9' : '#1c1f24', '--muted': dark ? '#a0a7b0' : '#677080',
+      '--line': dark ? 'rgba(255,255,255,.14)' : 'rgba(20,24,30,.13)', '--accent': ac, '--accent-soft': 'rgba(' + a.join(',') + ',' + (dark ? .22 : .14) + ')',
+      '--accent-fg': dark ? '#0b1220' : '#ffffff', '--shadow': dark ? '0 6px 24px rgba(0,0,0,.5)' : '0 6px 24px rgba(20,24,30,.16)', '--danger': dark ? '#ff8a7a' : '#c92a2a'
+    };
+    Object.keys(v).forEach(function (n) { root.style.setProperty(n, v[n]); });
+    root.style.colorScheme = dark ? 'dark' : 'light'; if (meta) meta.setAttribute('content', T.bg);
+  }
   function applyView(ctx, v, d) { ctx.setTransform(d * v.s, 0, 0, d * v.s, d * v.x, d * v.y); }
 
   var RV = { x: 0, y: 0, s: 1 }, viewTimer = 0;
@@ -1050,7 +1097,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     var pg = P();
     OBJMAP = mapObjs(pg.objs); DIMSCALE = pg.scale || null;
     bctx.setTransform(1, 0, 0, 1, 0, 0);
-    bctx.fillStyle = pg.size ? CV.out : CV.bg; bctx.fillRect(0, 0, base.width, base.height);
+    bctx.fillStyle = pg.size ? ((SET.theme && SET.theme.id !== 'default' && SET.theme.bg) ? SET.theme.bg : CV.out) : CV.bg; bctx.fillRect(0, 0, base.width, base.height);
     applyView(bctx, view, dpr);
     if (pg.size) {
       bctx.save(); bctx.shadowColor = 'rgba(0,0,0,.28)'; bctx.shadowBlur = 18 * view.s; bctx.shadowOffsetY = 3 * view.s;
@@ -1257,7 +1304,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
       for (i = 1; i < n - 1; i++) out.push([
         Math.round((p[i][0] + a * ((p[i - 1][0] + p[i + 1][0]) / 2 - p[i][0])) * 100) / 100,
         Math.round((p[i][1] + a * ((p[i - 1][1] + p[i + 1][1]) / 2 - p[i][1])) * 100) / 100,
-        Math.round((p[i][2] + a * ((p[i - 1][2] + p[i + 1][2]) / 2 - p[i][2])) * 1000) / 1000]);
+        Math.round((p[i][2] + a * ((p[i - 1][2] + p[i + 1][2]) / 2 - p[i][2])) * 1000) / 1000].concat(p[i].slice(3)));
       out.push(p[n - 1]); p = out;
     }
     return p;
@@ -1374,6 +1421,14 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     var r = live.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
     return { sx: sx, sy: sy, x: (sx - view.x) / view.s, y: (sy - view.y) / view.s };
   }
+  function tiltOf(e) {
+    if (e.pointerType !== 'pen') return 0;
+    var tx = e.tiltX || 0, ty = e.tiltY || 0, t = 0;
+    if (tx || ty) t = Math.min(1, Math.hypot(tx, ty) / 70);
+    else if (typeof e.altitudeAngle === 'number' && e.altitudeAngle < Math.PI / 2 - 0.03) t = Math.min(1, (Math.PI / 2 - e.altitudeAngle) / 1.22);
+    if (t > 0) A.tiltSeen = true;
+    return t;
+  }
   function pressureOf(e) { return e.pointerType === 'pen' ? (e.pressure || 0.5) : 0.5; }
   function addPoint(e) {
     var w = toWorld(e);
@@ -1394,7 +1449,9 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
       pr = last[2] + (pr - last[2]) * Math.max(0.35, al);
     }
     if (last && Math.hypot(w.x - last[0], w.y - last[1]) * view.s < 0.4) return;
-    pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000]);
+    var tl = tiltOf(e);
+    if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
+    pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
   var SECURE = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   var HAS_PDF = true;
@@ -1464,6 +1521,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     var d = pts.length > 1 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
     if (GS && g.n === pts.length) GS.moved += Math.hypot(cx - g.cx, cy - g.cy) + Math.abs(d - g.d);
     if (g.n === pts.length) {
+      if ((A.tool === 'pan' || A.focus) && pts.length > 1) { cx = g.cx; cy = g.cy; }
       var r = live.getBoundingClientRect(), ratio = (g.d && d) ? d / g.d : 1, ns = clamp(view.s * ratio, 0.25, 6);
       var wx = (g.cx - r.left - view.x) / view.s, wy = (g.cy - r.top - view.y) / view.s;
       view.s = ns; view.x = cx - r.left - wx * ns; view.y = cy - r.top - wy * ns; schedView();
@@ -1516,7 +1574,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     var t = e.pointerType;
     STAT.down[t] = (STAT.down[t] || 0) + 1;
     dlog('down   ' + t + '#' + e.pointerId + (e.width > 1 ? '  size ' + Math.round(e.width) + 'x' + Math.round(e.height) : ''));
-    if (A.tool === 'pan') {
+    if (A.tool === 'pan' || A.focus) {
       tpos.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now() });
       startGesture(e); return;
     }
@@ -1570,7 +1628,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     if (tool === 'pen' || tool === 'hl') {
       var cfg = TS[tool];
       cur.mode = 'draw';
-      cur.st = { id: uid(), type: 'stroke', tool: tool, kind: tool === 'pen' ? cfg.kind : 'hl', color: cfg.color, w: cfg.w, dash: cfg.dash || 'solid', pr: tool === 'pen' && (e.pointerType === 'pen' || cfg.kind === 'speed' || cfg.kind === 'brush'), pts: [] };
+      cur.st = { id: uid(), type: 'stroke', tool: tool, kind: tool === 'pen' ? cfg.kind : 'hl', color: cfg.color, w: cfg.w, dash: cfg.dash || 'solid', pr: tool === 'pen' && (e.pointerType === 'pen' || cfg.kind === 'speed' || cfg.kind === 'brush'), pts: [], tl: e.pointerType === 'pen' ? (SET.tilt || 0) : 0 };
       cur.pred = []; addPoint(e);
       if (!cur.rl) { cur.hx = e.clientX; cur.hy = e.clientY; armHold(); }
     } else if (tool === 'eraser') {
@@ -1703,7 +1761,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
       else if (c.st.pts.length >= (cancelled ? 2 : 1)) {
         if (!c.rl && c.lastRaw && SET.smooth > 0 && c.st.pts.length > 1) {
           var lp = c.st.pts[c.st.pts.length - 1];
-          if (Math.hypot(c.lastRaw[0] - lp[0], c.lastRaw[1] - lp[1]) > 0.4) c.st.pts.push([Math.round(c.lastRaw[0] * 100) / 100, Math.round(c.lastRaw[1] * 100) / 100, lp[2]]);
+          if (Math.hypot(c.lastRaw[0] - lp[0], c.lastRaw[1] - lp[1]) > 0.4) c.st.pts.push([Math.round(c.lastRaw[0] * 100) / 100, Math.round(c.lastRaw[1] * 100) / 100, lp[2]].concat(lp.slice(3)));
           c.st.pts = polish(c.st.pts);
         }
         var before = pg.objs; pg.objs = before.concat([c.st]); commit(before); STAT.committed++;
@@ -1770,13 +1828,43 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     if (gesture || (cur && cur.type === 'pen')) { TP = null; return; }
     var ts = directTouches(e); if (ts.length < 2) return;
     e.preventDefault();
-    var n = tpRead(ts), r = live.getBoundingClientRect(), ratio = (TP.d && n.d) ? n.d / TP.d : 1, ns = clamp(view.s * ratio, 0.25, 6);
+    var n = tpRead(ts); if (A.tool === 'pan' || A.focus) { n.cx = TP.cx; n.cy = TP.cy; }
+    var r = live.getBoundingClientRect(), ratio = (TP.d && n.d) ? n.d / TP.d : 1, ns = clamp(view.s * ratio, 0.25, 6);
     var wx = (TP.cx - r.left - view.x) / view.s, wy = (TP.cy - r.top - view.y) / view.s;
     view.s = ns; view.x = n.cx - r.left - wx * ns; view.y = n.cy - r.top - wy * ns; TP = n; schedView(); setInfo(e);
   }, { passive: false });
   function tpEnd(e) { if (TP && e.touches.length < 2) { TP = null; dirty(); } }
   live.addEventListener('touchend', tpEnd); live.addEventListener('touchcancel', tpEnd);
   live.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  /* hold one finger still for 0.5 s: hide / show every control, leaving only the canvas */
+  var HOLDF = null;
+  function clearHoldF() { if (HOLDF) { clearTimeout(HOLDF.t); HOLDF = null; } }
+  function setFocus(on) {
+    var ed = $('#editor'), b0 = sheet.getBoundingClientRect();
+    A.focus = !!on; ed.dataset.focus = on ? '1' : '';
+    closePop(); closeDrawer();
+    resize(); var b1 = sheet.getBoundingClientRect();
+    view.x += b0.left - b1.left; view.y += b0.top - b1.top;
+    sched(true); dirty();
+    if (on) toast('只顯示畫布：手指不動按住 0.5 秒可恢復');
+  }
+  function fireFocus() {
+    HOLDF = null; if (!A.note || SET.focusHold === false) return;
+    if (!A.focus && A.lastPen && now() - A.lastPen < 4000) return;
+    if (cur && cur.type === 'touch') cancelCur();
+    gesture = false; tpos.clear(); g = null; GS = null; TP = null;
+    setFocus(!A.focus);
+  }
+  live.addEventListener('pointerdown', function (e) {
+    clearHoldF();
+    if (!A.note || e.pointerType !== 'touch' || SET.focusHold === false) return;
+    if (tpos.size > 1 || penActive() || (e.width > 40 && e.height > 40)) return;
+    if (cur && cur.type === 'touch' && (cur.travel || 0) > 8) return;
+    HOLDF = { id: e.pointerId, x: e.clientX, y: e.clientY, t: setTimeout(fireFocus, 500) };
+  });
+  live.addEventListener('pointermove', function (e) { if (HOLDF && e.pointerId === HOLDF.id && Math.hypot(e.clientX - HOLDF.x, e.clientY - HOLDF.y) > 8) clearHoldF(); });
+  live.addEventListener('pointerup', clearHoldF); live.addEventListener('pointercancel', clearHoldF);
+  live.addEventListener('touchstart', function (e) { if (e.touches.length > 1) clearHoldF(); }, { passive: true });
   window.addEventListener('blur', function () { if (cur) endCur(false); tpos.clear(); gesture = false; GS = null; });
   /* the lift-off event can land outside the canvas or be lost; close the stroke anyway */
   window.addEventListener('pointerup', function (e) { if (e.target !== live && cur && e.pointerId === cur.id) finish(e, false); }, true);
@@ -2144,6 +2232,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
       out.push(lbl('粗細')); sizeBlock(c, 'pen', 0.5, 20, pv).forEach(function (x) { out.push(x); }); out.push(pv);
       out.push(lbl('線條'), segRow(DASHES, function () { return c.dash; }, function (v) { c.dash = v; }));
       out.push(lbl('平滑'), sliderRow(0, 1, 0.1, function () { return SET.smooth; }, function (v) { SET.smooth = v; }, null, function (v) { return Math.round(v * 100) + '%'; }));
+      out.push(lbl('傾斜影響（筆有回報傾斜角時，筆越斜越粗）'), sliderRow(0, 1, 0.1, function () { return SET.tilt || 0; }, function (v) { SET.tilt = v; }, null, function (v) { return Math.round(v * 100) + '%'; }));
       out.push(lbl('常用筆'), presetRow());
     } else if (id === 'hl') {
       var hc = TS.hl;
@@ -2864,38 +2953,80 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     var persistInfo = h('div', { class: 'note', text: '' });
     if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(function (p) { persistInfo.textContent = p ? '本機儲存已設為持久保存。' : '本機儲存尚未設為持久保存，建議先把網頁加入主畫面再使用，並定期備份。'; });
 
+    function chk(key, text, def, after) {
+      var cb = h('input', { type: 'checkbox' }); cb.checked = def ? SET[key] !== false : !!SET[key];
+      cb.onchange = function () { SET[key] = cb.checked; saveSettings(); if (after) after(); };
+      return h('label', { class: 'opt' }, cb, text);
+    }
+    function grp(id, title, open, kids) {
+      var d = h('details', { class: 'grp', 'data-g': id }), body = h('div', { class: 'gb' });
+      kids.forEach(function (k) { if (k) body.append(k); });
+      d.append(h('summary', { text: title }), body); if (open) d.open = true; return d;
+    }
+    var tilt = h('input', { type: 'range', min: 0, max: 1, step: 0.1, value: SET.tilt || 0 });
+    tilt.oninput = function () { SET.tilt = parseFloat(tilt.value); saveSettings(); };
+    var tiltNote = h('div', { class: 'note', text: A.tiltSeen ? '已偵測到筆有回報傾斜角。' : '還沒偵測到傾斜角（Apple Pencil 會回報；多數副廠筆不會，不會有作用）。' });
+    var thBox = h('div', { class: 'themes' }), cInputs = {};
+    function thRefresh() {
+      thBox.querySelectorAll('[data-theme-id]').forEach(function (b2) { b2.setAttribute('aria-pressed', String((SET.theme.id || 'default') === b2.dataset.themeId)); });
+      var base = SET.theme.id === 'default' ? THEMES[1] : SET.theme;
+      ['bg', 'surface', 'glass'].forEach(function (k) { if (cInputs[k]) cInputs[k].value = base[k]; });
+    }
+    THEMES.forEach(function (t) {
+      var sw = h('span', { class: 'tsw' }, h('i'), h('i'), h('i'));
+      sw.children[0].style.background = t.bg; sw.children[1].style.background = t.surface; sw.children[2].style.background = t.glass;
+      thBox.append(h('button', { type: 'button', class: 'tchip', 'data-theme-id': t.id, onclick: function () {
+        SET.theme = t.id === 'default' ? { id: 'default' } : Object.assign({}, t); saveSettings(); applyTheme(); sched(true); thRefresh();
+      } }, sw, h('span', { text: t.name })));
+    });
+    var cRow = h('div', { class: 'cpick' });
+    [['bg', '背景'], ['glass', '懸浮視窗'], ['surface', '工作視窗']].forEach(function (k) {
+      var inp = h('input', { type: 'color', 'aria-label': k[1] + '顏色', value: '#ffffff' }); cInputs[k[0]] = inp;
+      inp.oninput = function () {
+        var base = SET.theme.id === 'default' ? THEMES[1] : SET.theme, n = Object.assign({}, base, { id: 'custom' }); n[k[0]] = inp.value;
+        SET.theme = n; saveSettings(); applyTheme(); sched(true);
+        thBox.querySelectorAll('[data-theme-id]').forEach(function (b2) { b2.setAttribute('aria-pressed', 'false'); });
+      };
+      cRow.append(h('label', { class: 'cp' }, inp, h('span', { text: k[1] })));
+    });
+    thRefresh();
     openPanel('設定', [
-      h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '手掌防誤觸' }), palm),
-      h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '筆壓對粗細的影響（0 為固定粗細）' }), sens),
-      h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '工具列要顯示的工具' }), show),
-      h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '工具順序' }), ordBox),
-      h('div', { class: 'sec' }, penBtnRow),
-      h('div', { class: 'sec' }, (function () {
-        var cb = h('input', { type: 'checkbox' }); cb.checked = SET.hold !== false; cb.onchange = function () { SET.hold = cb.checked; saveSettings(); };
-        return h('label', { class: 'opt' }, cb, '停筆約 0.7 秒自動拉直線、辨識圖形');
-      })()),
-      h('div', { class: 'sec' }, (function () {
-        var cb = h('input', { type: 'checkbox' }); cb.checked = SET.tapGest !== false; cb.onchange = function () { SET.tapGest = cb.checked; saveSettings(); };
-        return h('label', { class: 'opt' }, cb, '手勢快捷：兩指輕點復原、三指輕點重做、手指連點兩下切換橡皮擦');
-      })(), (function () {
-        var cb = h('input', { type: 'checkbox' }); cb.checked = SET.snap !== false; cb.onchange = function () { SET.snap = cb.checked; saveSettings(); };
-        return h('label', { class: 'opt' }, cb, '移動物件時對齊其他物件（橘色虛線輔助線）');
-      })()),
-      h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '上傳設定' }),
+      grp('write', '書寫', true, [
+        h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '手掌防誤觸' }), palm),
+        h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '筆壓對粗細的影響（0 為固定粗細）' }), sens),
+        h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '傾斜影響（筆越斜越粗，鉛筆會變淡）' }), tilt, tiltNote),
+        penBtnRow,
+        chk('hold', '停筆約 0.7 秒自動拉直線、辨識圖形', true),
+        chk('tapGest', '手勢快捷：兩指輕點復原、三指輕點重做、手指連點兩下切換橡皮擦', true),
+        chk('snap', '移動物件時對齊其他物件', true),
+        chk('focusHold', '手指不動按住 0.5 秒：只顯示畫布（再按一次恢復）', true)
+      ]),
+      grp('theme', '主題', false, [
+        h('div', { class: 'lbl', text: '配色（左到右：背景、工作視窗、懸浮視窗）' }), thBox,
+        h('div', { class: 'lbl', text: '自訂顏色' }), cRow
+      ]),
+      grp('tools', '工具列', false, [
+        h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '要顯示的工具' }), show),
+        h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '順序' }), ordBox)
+      ]),
+      grp('upload', '上傳', false, [
         field('上傳位址（可用 {name} 代表檔名；結尾是 / 時自動接上檔名）', 'url', 'url', 'https://example.com/notes/'),
         h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '方式' }), method),
         field('帳號（選填，使用 Basic 驗證）', 'user'), field('密碼（選填）', 'pass', 'password'),
         field('或自訂 Authorization 標頭（例如 Bearer xxxx）', 'auth'),
         h('div', { class: 'note', text: '需要 https 與 CORS。帳密只存在這台裝置。' }),
         qinfo,
-        h('div', { class: 'row' }, h('button', { type: 'button', onclick: function () { flushQueue().then(openSettings); }, text: '立即上傳佇列' }))),
-      h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '備份' }),
+        h('div', { class: 'row' }, h('button', { type: 'button', onclick: function () { flushQueue().then(openSettings); }, text: '立即上傳佇列' }))
+      ]),
+      grp('data', '備份與診斷', false, [
         h('div', { class: 'row' },
-          h('button', { type: 'button', onclick: openRawTest, text: '原始輸入測試' }),
-          h('button', { type: 'button', onclick: openDiag, text: '輸入診斷' }),
           h('button', { type: 'button', onclick: backupAll, text: '匯出全部備份' }),
           h('button', { type: 'button', onclick: function () { $('#restore').click(); }, text: '匯入備份' })),
-        persistInfo)
+        h('div', { class: 'row' },
+          h('button', { type: 'button', onclick: openRawTest, text: '原始輸入測試' }),
+          h('button', { type: 'button', onclick: openDiag, text: '輸入診斷' })),
+        persistInfo
+      ])
     ]);
   }
 
@@ -3201,7 +3332,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
   }
   async function closeEditor() {
     if (!A.note || closingEd) return;
-    closingEd = true;
+    closingEd = true; if (A.focus) { A.focus = false; $('#editor').dataset.focus = ''; }
     if (cur) cancelCur();
     closePop(); closeDrawer(); if (VO.rec) { try { VO.rec.onend = null; VO.rec.stop(); } catch (_) {} VO.rec = null; $('#voice').hidden = true; }
     var n = A.note;
@@ -3249,6 +3380,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
         SET = Object.assign({}, DEF, s, { once: Object.assign({}, DEF.once, s.once), show: Object.assign({}, DEF.show, s.show), up: Object.assign({}, DEF.up, s.up), tb: Object.assign({}, DEF.tb, s.tb) }); if (!Array.isArray(SET.order)) SET.order = null;
         if (!SET.presets || !SET.presets.length) SET.presets = DEF.presets;
         if (s.ts) Object.keys(s.ts).forEach(function (k) { if (TS[k]) Object.assign(TS[k], s.ts[k]); });
+        if (!SET.theme || !SET.theme.id) SET.theme = { id: 'default' }; applyTheme();
       }
     } catch (_) {}
     SET.ts = TS;
