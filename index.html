@@ -293,6 +293,10 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
 #overlay:not([hidden]) { animation: fadeIn .18s ease backwards; }
 #overlay:not([hidden]) #dialog { animation: dlgIn .24s cubic-bezier(.2,.9,.3,1) backwards; }
 #toast:not([hidden]) { animation: toastIn .2s ease backwards; }
+#focusHandle { position: absolute; z-index: 60; left: 50%; top: 0; transform: translateX(-50%); width: 140px; height: 30px; display: none; align-items: flex-start; justify-content: center; touch-action: none; }
+#focusHandle i { display: block; margin-top: 6px; width: 56px; height: 5px; border-radius: 3px; background: rgba(120,128,125,.7); }
+#editor[data-focus="1"] > #focusHandle { display: flex; opacity: 1 !important; pointer-events: auto !important; }
+#leftPill { touch-action: none; }
 /* top-centre title, bottom-left history buttons */
 #leftPill { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 2px; z-index: 4; }
 #leftPill .ibtn { min-height: 34px; height: 34px; width: 34px; min-width: 34px; }
@@ -339,6 +343,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     <div id="toolbar" class="pill glass"><span id="grip" role="img" aria-label="拖曳工具列"><i></i></span><div id="tg" role="group" aria-label="工具"></div><span class="sep"></span><button id="colorBtn" type="button" class="ibtn" aria-label="顏色"><span class="cdot"></span></button></div>
   </div>
   <div id="rightPill" class="pill glass"><button id="undo" type="button" class="ibtn" aria-label="復原" disabled></button><button id="redo" type="button" class="ibtn" aria-label="重做" disabled></button><button id="edMore" type="button" class="ibtn" aria-label="更多"></button></div>
+  <div id="focusHandle" aria-label="往下滑恢復工具列"><i></i></div>
   <div id="pop" class="glass" hidden></div>
   <div id="selbar" class="pill glass" hidden></div>
   <div id="drawer" class="glass" hidden></div>
@@ -1614,7 +1619,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 21 版';
+  var APP_VER = '第 22 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -2057,7 +2062,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     resize(); var b1 = sheet.getBoundingClientRect();
     view.x += b0.left - b1.left; view.y += b0.top - b1.top;
     sched(true); dirty();
-    if (on) toast('只顯示畫布：手指不動按住 0.5 秒可恢復');
+    if (on) toast('只顯示畫布：從頂端橫條往下滑可恢復');
   }
   function fireFocus() {
     HOLDF = null; HOLDT = null; if (!A.note || SET.focusHold === false) return;
@@ -2068,6 +2073,24 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     gesture = false; tpos.clear(); g = null; GS = null; TP = null;
     lastFocusT = now(); setFocus(!A.focus);
   }
+  (function () {
+    var lp = $('#leftPill'), hd = $('#focusHandle'), st = null, swallow = 0;
+    function begin(e) { st = { id: e.pointerId, x: e.clientX, y: e.clientY, done: false }; }
+    function move(e, dir) {
+      if (!st || e.pointerId !== st.id || st.done) return;
+      var dy = e.clientY - st.y, dx = e.clientX - st.x;
+      if (dir * dy > 24 && Math.abs(dx) < Math.abs(dy) * 1.6) {
+        st.done = true; swallow = now();
+        if (SET.focusHold !== false && A.note) { if (cur && cur.type === 'touch') cancelCur(); setFocus(dir < 0); }
+      }
+    }
+    lp.addEventListener('pointerdown', begin); lp.addEventListener('pointermove', function (e) { move(e, -1); });
+    hd.addEventListener('pointerdown', function (e) { begin(e); st.tap = true; });
+    hd.addEventListener('pointermove', function (e) { move(e, 1); });
+    hd.addEventListener('pointerup', function (e) { if (st && !st.done && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 8 && A.focus) setFocus(false); st = null; });
+    lp.addEventListener('pointerup', function () { st = null; }); lp.addEventListener('pointercancel', function () { st = null; });
+    lp.addEventListener('click', function (e) { if (now() - swallow < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+  })();
   var TDN = {};
   live.addEventListener('pointerdown', function (e) {
     clearHoldF(); if (e.pointerType !== 'touch') clearHoldT();
@@ -2078,8 +2101,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (Object.keys(TDN).length > 1) { dlog('hold: not armed (more than one finger)'); return; }
     if (penActive()) { dlog('hold: not armed (pen nearby)'); return; }
     if (bigContact(e)) { dlog('hold: not armed (large contact)'); return; }
-    HOLDF = { id: e.pointerId, x: e.clientX, y: e.clientY, t: setTimeout(fireFocus, 500) };
-    dlog('hold: armed');
+    return; /* press-and-hold no longer toggles the canvas-only mode: swipe up on the title instead */
   });
   function tdn(e) { delete TDN[e.pointerId]; }
   live.addEventListener('pointerup', tdn); live.addEventListener('pointercancel', tdn);
@@ -2091,7 +2113,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (e.touches.length > 1) { clearHoldF(); return; }
     if (!A.note || SET.focusHold === false) return;
     var t0 = e.touches[0]; if (!t0 || t0.touchType === 'stylus') return;
-    HOLDT = { x: t0.clientX, y: t0.clientY, t: setTimeout(fireFocus, 500) }; dlog('hold(touch): armed');
+    return;
   }, { passive: true });
   live.addEventListener('touchmove', function (e) {
     if (!HOLDT) return; var t0 = e.touches[0];
@@ -2257,8 +2279,8 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   var TOOLDEF = [
     ['pen', '筆', 'pen', 'tool', null], ['hl', '螢光筆', 'hl', 'tool', 'hl'], ['eraser', '橡皮擦', 'eraser', 'tool', 'eraser'],
     ['shape', '圖形', 'shape', 'tool', 'shape'], ['measure', '量測標註', 'measure', 'tool', 'measure'], ['text', '文字', 'text', 'tool', 'text'], ['icon', '圖示', 'star', 'tool', 'icon'],
-    ['select', '選取', 'select', 'tool', 'select'], ['image', '插入相片', 'image', 'act', 'image'], ['voice', '語音輸入', 'mic', 'act', 'voice'],
-    ['ruler', '直尺', 'ruler', 'tg', 'ruler'], ['level', '水平儀', 'level', 'tg', 'level'], ['pan', '移動畫面', 'pan', 'tool', 'pan']
+    ['select', '選取', 'select', 'tool', 'select'], ['image', '插入相片', 'image', 'act', 'image'],
+    ['ruler', '直尺', 'ruler', 'tg', 'ruler']
   ];
   var popFor = null, popAnchor = null;
 
@@ -4647,7 +4669,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     sens.oninput = function () { SET.sens = parseFloat(sens.value); saveSettings(); sched(true); };
 
     var show = h('div', { class: 'sec' });
-    [['hl', '螢光筆'], ['eraser', '橡皮擦'], ['shape', '圖形'], ['measure', '量測標註'], ['text', '文字'], ['icon', '圖示'], ['select', '選取'], ['image', '插入相片'], ['voice', '語音輸入'], ['ruler', '直尺'], ['level', '水平儀'], ['pan', '移動畫面']].forEach(function (k) {
+    [['hl', '螢光筆'], ['eraser', '橡皮擦'], ['shape', '圖形'], ['measure', '量測標註'], ['text', '文字'], ['icon', '圖示'], ['select', '選取'], ['image', '插入相片'], ['ruler', '直尺']].forEach(function (k) {
       var cb = h('input', { type: 'checkbox' }); cb.checked = SET.show[k[0]] !== false;
       cb.onchange = function () { SET.show[k[0]] = cb.checked; saveSettings(); buildToolbar(); };
       show.append(h('label', { class: 'opt' }, cb, k[1]));
@@ -4736,7 +4758,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
         chk('tapGest', '手勢快捷：兩指輕點復原、三指輕點重做、手指連點兩下切換橡皮擦', true),
         chk('snap', '移動物件時對齊其他物件', true),
         chk('axisLock', '單指平移只能上下或左右（雙指可任意方向並縮放）', true),
-        chk('focusHold', '手指不動按住 0.5 秒：只顯示畫布（再按一次恢復）', true)
+        chk('focusHold', '在頂端標題上往上滑：只顯示畫布（頂端橫條往下滑恢復）', true)
       ]),
       grp('theme', '主題', false, [
         h('div', { class: 'lbl', text: '配色（左到右：背景、工作視窗、懸浮視窗）' }), thBox,
