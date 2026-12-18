@@ -1786,7 +1786,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 29 版';
+  var APP_VER = '第 30 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -2518,9 +2518,10 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     var id = t[0];
     if (t[3] === 'tool') {
       if (id === 'pan') { setTool(id); closePop(); return; }
-      if (id === 'select') { if (A.tool === 'select' && popFor === 'select') { closePop(); return; } setTool('select'); openPop('select', btn); return; }
-      if (A.tool === id && popFor === id) { closePop(); return; }
-      setTool(id); openPop(id, btn);
+      /* first tap only switches to the tool (keeps its last settings); tapping the active tool opens / closes its settings */
+      if (A.tool !== id) { closePop(); setTool(id); return; }
+      if (popFor === id) { closePop(); return; }
+      openPop(id, btn);
       return;
     }
     closePop();
