@@ -156,10 +156,13 @@ details.grp > .gb { padding: 2px 14px 14px; display: flex; flex-direction: colum
 #colorBtn .cdot { width: 46px; height: 46px; border-radius: 50%; background: var(--c, #222); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), 0 0 0 1px rgba(0,0,0,.2); display: block; }
 #wSw { display: flex; justify-content: center; gap: 4px; margin-top: 10px; padding: 0 4px; }
 #wSw button { width: 17px; height: 17px; min-width: 17px; min-height: 17px; padding: 0; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); background: var(--c); flex: none; }
-#wheel[data-c="1"] #wBody { display: none; }
+#wBody { overflow: hidden; max-height: 280px; opacity: 1; transition: max-height .34s cubic-bezier(.2,.8,.2,1), opacity .22s ease; }
+#wheel[data-c="1"] #wBody { max-height: 0; opacity: 0; pointer-events: none; }
 #wheel[data-c="1"] { width: 96px; padding-bottom: 6px; }
-#editor[data-focus="1"] > :not(#sheet):not(#edTop):not(#rightPill):not(#focusHandle):not(#wheel) { opacity: 0 !important; pointer-events: none !important; transition: opacity .2s; }
-#editor[data-focus="1"] #leftPill { opacity: 0 !important; pointer-events: none !important; }
+#editor[data-focus="1"] > :not(#sheet):not(#edTop):not(#rightPill):not(#focusHandle):not(#wheel) { opacity: 0 !important; pointer-events: none !important; transition: opacity .28s ease, translate .32s cubic-bezier(.2,.8,.2,1); }
+#editor[data-focus="1"] #leftPill { opacity: 0 !important; pointer-events: none !important; translate: 0 -26px; }
+#editor[data-focus="1"] #pager { translate: 0 26px; }
+#leftPill, #pager, #wheel, #rightPill { transition: opacity .28s ease, translate .32s cubic-bezier(.2,.8,.2,1), width .3s ease; }
 #editor[data-tb="float"] #toolbar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); }
 #sheet { transform-origin: 50% 50%; }
 #editor[data-tb="float"] #toolbar[data-drag="1"] { transform: none; max-width: calc(100% - 24px); }
@@ -301,9 +304,9 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
 #overlay:not([hidden]) { animation: fadeIn .18s ease backwards; }
 #overlay:not([hidden]) #dialog { animation: dlgIn .24s cubic-bezier(.2,.9,.3,1) backwards; }
 #toast:not([hidden]) { animation: toastIn .2s ease backwards; }
-#focusHandle { position: absolute; z-index: 60; left: 50%; top: 0; transform: translateX(-50%); width: 140px; height: 30px; display: none; align-items: flex-start; justify-content: center; touch-action: none; }
+#focusHandle { position: absolute; z-index: 60; left: 50%; top: 0; transform: translateX(-50%); width: 140px; height: 30px; display: flex; opacity: 0; pointer-events: none; translate: 0 -18px; transition: opacity .3s ease .12s, translate .32s cubic-bezier(.2,.8,.2,1) .12s; align-items: flex-start; justify-content: center; touch-action: none; }
 #focusHandle i { display: block; margin-top: 6px; width: 56px; height: 5px; border-radius: 3px; background: rgba(120,128,125,.7); }
-#editor[data-focus="1"] > #focusHandle { display: flex; opacity: 1 !important; pointer-events: auto !important; }
+#editor[data-focus="1"] > #focusHandle { opacity: 1 !important; translate: 0 0; pointer-events: auto !important; }
 #leftPill { touch-action: none; }
 /* top-centre title, bottom-left history buttons */
 #leftPill { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 2px; z-index: 4; }
@@ -1702,7 +1705,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     else if (n === 1 && A.tool !== 'pan') {
       var t = now();
       if (t - lastTap < 420) {
-        lastTap = 0; closePop();
+        lastTap = 0; if (!(popFor && now() - popOpenT < 900)) closePop();
         if (A.tool === 'eraser') { setTool(A.prevTool && A.prevTool !== 'eraser' ? A.prevTool : 'pen'); toast('切換回' + (A.tool === 'pen' ? '筆' : '上一個工具')); }
         else { setTool('eraser'); toast('橡皮擦'); }
       } else lastTap = t;
@@ -1801,7 +1804,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 31 版';
+  var APP_VER = '第 32 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -1942,6 +1945,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (!A.note) return;
     e.preventDefault();
     if (drawerTab !== null) { closeDrawer(); return; }
+    if (popFor && now() - popOpenT < (e.pointerType === 'touch' ? 900 : 350)) { dlog('pop: stray ' + e.pointerType + ' down ignored'); e.preventDefault(); return; }   /* a stray pointer right after the pop opened must not close it */
     var hadPop = !!popFor; closePop();
     if (hadPop && A.tool === 'icon') return;
     var t = e.pointerType;
@@ -2492,7 +2496,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     ['select', '選取', 'select', 'tool', 'select'], ['image', '插入相片', 'image', 'act', 'image'],
     ['ruler', '直尺', 'ruler', 'tg', 'ruler']
   ];
-  var popFor = null, popAnchor = null;
+  var popFor = null, popAnchor = null, popOpenT = 0;
 
   function setTool(id) {
     if (id !== 'measure') A.calib = false;
@@ -2563,7 +2567,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       if (id === 'pan') { setTool(id); closePop(); return; }
       /* first tap only switches to the tool (keeps its last settings); tapping the active tool opens / closes its settings */
       if (A.tool !== id) { closePop(); setTool(id); return; }
-      if (popFor === id) { closePop(); return; }
+      if (popFor === id) { if (now() - popOpenT > 450) closePop(); return; }
       openPop(id, btn);
       return;
     }
@@ -2580,10 +2584,10 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   }
 
   /* popover */
-  function closePop() { if (styleBefore) { var sb = styleBefore; styleBefore = null; if (P() && P().objs !== sb) commit(sb); } if (popFor) { popFor = null; saveSettings(); } popAnchor = null; var p = $('#pop'); if (p && !p.hidden) { p.hidden = true; p.replaceChildren(); } }
+  function closePop() { if (popFor) { try { dlog('closePop <- ' + String(new Error().stack).split('\n').slice(2, 4).map(function (x) { return x.trim().slice(0, 60); }).join(' | ')); } catch (_) {} } if (styleBefore) { var sb = styleBefore; styleBefore = null; if (P() && P().objs !== sb) commit(sb); } if (popFor) { popFor = null; saveSettings(); } popAnchor = null; var p = $('#pop'); if (p && !p.hidden) { p.hidden = true; p.replaceChildren(); } }
   function openPopFor(id) { var b = document.querySelector('[data-tool="' + id + '"]'); setTool(id); openPop(id, b); }
   function openPop(id, anchor) {
-    closeDrawer(); popFor = id; popAnchor = anchor || popAnchor;
+    closeDrawer(); if (popFor !== id) popOpenT = now(); popFor = id; popAnchor = anchor || popAnchor;
     var pop = $('#pop'); pop.replaceChildren();
     popContent(id).forEach(function (x) { pop.append(x); });
     pop.hidden = false;
