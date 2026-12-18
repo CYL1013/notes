@@ -308,6 +308,9 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
 #editor[data-tb="dock"][data-edge="top"] #sheet { top: 112px; }
 #saved { left: 14px; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
 #info { bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+#rightPill { left: 0; bottom: 0; flex-direction: column; gap: 2px; padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px)) calc(4px + env(safe-area-inset-left, 0px)); border-radius: 0 16px 0 0; border-left: 0; border-bottom: 0; }
+#editor[data-edge="bottom"] #rightPill { bottom: 0; }
+#saved { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -1209,8 +1212,8 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     bctx.fillStyle = pg.size ? ((SET.theme && SET.theme.id !== 'default' && SET.theme.bg) ? SET.theme.bg : CV.out) : CV.bg; bctx.fillRect(0, 0, base.width, base.height);
     applyBase(bctx);
     if (pg.size) {
-      bctx.save(); bctx.shadowColor = 'rgba(0,0,0,.28)'; bctx.shadowBlur = 18 * view.s; bctx.shadowOffsetY = 3 * view.s;
-      bctx.fillStyle = CV.bg; bctx.fillRect(0, 0, pg.size.w, pg.size.h); bctx.restore();
+      bctx.fillStyle = CV.bg; bctx.fillRect(0, 0, pg.size.w, pg.size.h);
+      bctx.save(); bctx.strokeStyle = CV.dark ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.22)'; bctx.lineWidth = 1 / view.s; bctx.strokeRect(0, 0, pg.size.w, pg.size.h); bctx.restore();
       bctx.save(); clipPage(bctx, pg);
       paperCtx(pg); drawPaper(bctx, pg.paper || 'grid', 0, 0, pg.size.w, pg.size.h, view.s);
     } else {
@@ -1640,7 +1643,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 23 版';
+  var APP_VER = '第 24 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
