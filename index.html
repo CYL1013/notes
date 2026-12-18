@@ -293,7 +293,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
 <div id="home" class="screen">
   <aside id="side">
     <div class="brand">手寫筆記</div>
-    <label class="search"><span id="searchIco"></span><input id="q" type="search" placeholder="搜尋標題與文字" aria-label="搜尋"></label>
+    <label class="search"><span id="searchIco"></span><input id="q" type="search" placeholder="搜尋標題、文字與已辨識的筆跡" aria-label="搜尋"></label>
     <nav id="nav" aria-label="資料夾"></nav>
     <button id="newFolder" type="button" class="ghost">＋ 新增資料夾</button>
     <div class="grow"></div>
@@ -1547,7 +1547,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 15 版';
+  var APP_VER = '第 16 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -2520,6 +2520,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
           ab('tidy', '置中入格', function () { tidyTable(tb1[0]); }));
       }
       if (tb1.length === 1 && T(tb1[0]) === 'text') kids.push(ab('edit', '編輯', function () { promptText(0, 0, tb1[0]); }));
+      if (ocrStrokes(tb1).length) kids.push(ab('edit', '轉文字', function () { ocrFlow(tb1, 'sel'); }));
       kids.push(sbBtn('palette', '樣式', function () { openPop('selstyle', tb); }), ab('trash', '刪除', delSel, 'danger'));
     } else {
       if (A.clip) kids.push(ab('paste', '貼上', pasteSel));
@@ -2782,7 +2783,11 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     }, text: '套用' }));
     openPanel('頁面', [
       h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '紙張' }), row, h('div', { class: 'lbl', text: '範本' }), trow, h('div', { class: 'lbl', text: '格距' }), stepRow),
-      h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '大小（新頁面沿用）' }), srow, orient, custom)
+      h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '大小（新頁面沿用）' }), srow, orient, custom),
+      h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '筆跡轉文字（離線）' }), h('div', { class: 'row' },
+        h('button', { type: 'button', id: 'ocrPage', text: '辨識本頁', onclick: function () { ocrFlow(P().objs, 'page'); } }),
+        h('button', { type: 'button', id: 'ocrNote', text: '辨識整本並建立搜尋', onclick: function () { ocrIndexNote(); } })),
+        h('div', { class: 'note', text: '選取工具圈選一段筆跡，再點「選取」→「轉文字」，可只辨識那一段。' }))
     ]);
   }
 
@@ -2857,6 +2862,144 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     }
     if (got) e.preventDefault();
   });
+
+  /* =====================================================================
+   * handwriting -> text (offline: Tesseract compiled to WebAssembly, files in ./ocr/)
+   * strokes are grouped into lines, each line is rendered black-on-white and recognised on its own
+   * ===================================================================== */
+  var OCR = { w: null, loading: null, timer: 0, onLog: null };
+  function ocrBase() { return new URL('ocr/', location.href).href; }
+  async function ocrWorker() {
+    clearTimeout(OCR.timer);
+    if (OCR.w) return OCR.w;
+    if (OCR.loading) return OCR.loading;
+    OCR.loading = (async function () {
+      var base = ocrBase();
+      if (!window.Tesseract) await new Promise(function (res, rej) {
+        var sc = document.createElement('script'); sc.src = base + 'tesseract.min.js'; sc.onload = res;
+        sc.onerror = function () { rej(new Error('找不到辨識引擎檔案，第一次需要連網下載')); }; document.head.append(sc);
+      });
+      var w = await window.Tesseract.createWorker('chi_tra+eng', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, workerBlobURL: false, cacheMethod: 'none', gzip: true,
+        logger: function (m) { if (OCR.onLog) OCR.onLog(m); } });
+      await w.setParameters({ tessedit_pageseg_mode: '7', preserve_interword_spaces: '1' });
+      OCR.w = w; return w;
+    })();
+    try { return await OCR.loading; } finally { OCR.loading = null; }
+  }
+  function ocrIdle() { clearTimeout(OCR.timer); OCR.timer = setTimeout(function () { if (OCR.w) { try { OCR.w.terminate(); } catch (_) {} OCR.w = null; } }, 120000); }
+  function ocrStrokes(objs) { return objs.filter(function (o) { return T(o) === 'stroke' && o.tool !== 'hl' && o.pts && o.pts.length; }); }
+  function ocrGroup(strokes) {
+    var items = ocrStrokes(strokes).map(function (st) { var b = bounds(st); return { s: st, b: b, cy: (b[1] + b[3]) / 2 }; }), lines = [];
+    items.sort(function (a, b) { return a.cy - b.cy; });
+    items.forEach(function (it) {
+      var best = null, bo = 0, ih = Math.max(it.b[3] - it.b[1], 1);
+      lines.forEach(function (L) {
+        var ov = Math.min(L.y1, it.b[3]) - Math.max(L.y0, it.b[1]), mh = Math.max(Math.min(L.y1 - L.y0, ih), 1);
+        if (ov / mh > 0.5 && ov > bo) { best = L; bo = ov; }
+      });
+      if (!best) { best = { y0: it.b[1], y1: it.b[3], x0: it.b[0], x1: it.b[2], items: [] }; lines.push(best); }
+      best.items.push(it); best.y0 = Math.min(best.y0, it.b[1]); best.y1 = Math.max(best.y1, it.b[3]); best.x0 = Math.min(best.x0, it.b[0]); best.x1 = Math.max(best.x1, it.b[2]);
+    });
+    lines.sort(function (a, b) { return a.y0 - b.y0; });
+    return lines;
+  }
+  function ocrRender(L, med) {
+    var hh = Math.max(L.y1 - L.y0, 0.6 * med, 8), k = clamp(60 / hh, 0.25, 6), pad = 30;
+    var w = (L.x1 - L.x0) * k + pad * 2; if (w > 3600) { k *= 3600 / w; w = 3600; }
+    var c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil((L.y1 - L.y0) * k + pad * 2);
+    var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.strokeStyle = '#000'; x.fillStyle = '#000'; x.lineCap = 'round'; x.lineJoin = 'round';
+    L.items.forEach(function (it) {
+      var st = it.s, pts = st.pts.map(function (q) { return [(q[0] - L.x0) * k + pad, (q[1] - L.y0) * k + pad]; });
+      x.lineWidth = clamp((st.w || 2) * k, 3, 7);
+      if (pts.length === 1) { x.beginPath(); x.arc(pts[0][0], pts[0][1], x.lineWidth / 2, 0, Math.PI * 2); x.fill(); return; }
+      x.beginPath(); x.moveTo(pts[0][0], pts[0][1]);
+      for (var i = 1; i < pts.length - 1; i++) x.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
+      x.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]); x.stroke();
+    });
+    return c;
+  }
+  var CJKR = '[\\u3000-\\u303f\\u3400-\\u9fff\\uf900-\\ufaff\\uff00-\\uffef]';
+  function ocrClean(t) {
+    t = (t || '').replace(/[\r\n]+/g, ' ').trim();
+    var a = new RegExp('(' + CJKR + ')\\s+(?=' + CJKR + ')', 'g'); t = t.replace(a, '$1').replace(a, '$1');
+    return t.replace(new RegExp('\\s+(?=' + CJKR + ')', 'g'), '').replace(new RegExp('(' + CJKR + ')\\s+', 'g'), '$1').replace(/\s{2,}/g, ' ').trim();
+  }
+  /* strokes -> { text, conf, lines, med }; status(msg) gets progress text; throws 'cancel' when the panel is closed */
+  async function ocrRecognize(strokes, status, prefix) {
+    var lines = ocrGroup(strokes); if (!lines.length) return { text: '', conf: 0, lines: [], med: 0 };
+    var hs = lines.map(function (L) { return L.y1 - L.y0; }).sort(function (a, b) { return a - b; }), med = hs[Math.floor(hs.length / 2)];
+    status((prefix || '') + '載入辨識引擎…（第一次較久）');
+    OCR.onLog = function (m) { if (m && m.status && /load|init/i.test(m.status) && typeof m.progress === 'number') status((prefix || '') + '載入辨識引擎 ' + Math.round(m.progress * 100) + '%'); };
+    var w = await ocrWorker(), out = [], csum = 0, cn = 0;
+    for (var i = 0; i < lines.length; i++) {
+      if (ov.hidden) { ocrIdle(); throw new Error('cancel'); }
+      status((prefix || '') + '辨識第 ' + (i + 1) + ' / ' + lines.length + ' 行…');
+      var r = await w.recognize(ocrRender(lines[i], med)), tx = ocrClean(r.data.text);
+      out.push({ text: tx, conf: r.data.confidence, y0: lines[i].y0, y1: lines[i].y1, x0: lines[i].x0, x1: lines[i].x1 });
+      if (tx) { csum += r.data.confidence; cn++; }
+    }
+    OCR.onLog = null; ocrIdle();
+    return { text: out.map(function (l) { return l.text; }).filter(Boolean).join('\n'), conf: cn ? csum / cn : 0, lines: out, med: med };
+  }
+  function copyText(t) {
+    var done = function () { toast('已複製文字'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { fallbackCopy(t); });
+    else fallbackCopy(t);
+  }
+  function fallbackCopy(t) {
+    var ta = h('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;left:-999px;top:0'; document.body.append(ta); ta.select();
+    try { document.execCommand('copy'); toast('已複製文字'); } catch (_) { toast('無法自動複製，請長按文字手動複製'); } ta.remove();
+  }
+  function pageTextOf(pg) {
+    var t = (pg.objs || []).filter(function (o) { return T(o) === 'text'; }).map(function (o) { return o.text; });
+    if (pg.ocr) t.push(pg.ocr);
+    return t.join('\n');
+  }
+  function exportTxt(text, name) { return shareFiles([{ blob: new Blob(['\ufeff' + text], { type: 'text/plain' }), name: safeName(name) + '-' + stamp() + '.txt', type: 'text/plain' }], '筆記文字'); }
+  function ocrPlaceText(text, res, b, replaceIds) {
+    var s0 = clamp(Math.round((res.med || 40) / 1.3), 14, 80), width = clamp(b[2] - b[0] + 20, 200, 900);
+    var o = { id: uid(), type: 'text', text: text, x: b[0], y: b[1], w: width, s: s0, color: TS.text.color };
+    var before = P().objs, rest = replaceIds ? before.filter(function (q) { return replaceIds.indexOf(q.id) < 0; }) : before;
+    if (!replaceIds) o.y = b[3] + 16;
+    P().objs = rest.concat([o]); commit(before); A.sel = [o.id]; setTool('select'); sched(true);
+  }
+  async function ocrFlow(strokes, kind) {
+    strokes = ocrStrokes(strokes);
+    if (!strokes.length) { toast('這裡沒有手寫筆跡可以辨識'); return; }
+    var info = h('div', { class: 'note', text: '準備中…' });
+    openPanel('筆跡轉文字', [info]);
+    var res, pg = P(), ids = strokes.map(function (o) { return o.id; }), b = unionBounds(strokes);
+    try { res = await ocrRecognize(strokes, function (m) { info.textContent = m; }); }
+    catch (e) { if (e && e.message === 'cancel') return; info.textContent = '辨識失敗：' + (e && e.message || e); return; }
+    if (!res.text) { info.textContent = '沒有辨識出文字。字寫大一點、工整一點、行與行分開會比較準。'; return; }
+    var ta = h('textarea'); ta.value = res.text; ta.style.minHeight = '160px';
+    var warn = res.conf < 60 ? h('div', { class: 'note', text: '辨識信心偏低（' + Math.round(res.conf) + '%），請檢查並修改下方文字。' }) : h('div', { class: 'note', text: '可以直接在下面修改文字。信心 ' + Math.round(res.conf) + '%' });
+    var rows = [];
+    if (kind === 'sel') rows.push(h('button', { type: 'button', class: 'primary', id: 'ocrReplace', text: '取代成文字物件', onclick: function () { var t = ta.value.trim(); closePanel(); if (t) ocrPlaceText(t, res, b, ids); } }),
+      h('button', { type: 'button', id: 'ocrAdd', text: '另放文字（保留筆跡）', onclick: function () { var t = ta.value.trim(); closePanel(); if (t) ocrPlaceText(t, res, b, null); } }));
+    else rows.push(h('button', { type: 'button', class: 'primary', id: 'ocrAdd', text: '放成文字物件到本頁', onclick: function () { var t = ta.value.trim(); closePanel(); if (t) ocrPlaceText(t, res, [b[0], b[3] + 20, b[2], b[3] + 20], null); } }));
+    rows.push(h('button', { type: 'button', id: 'ocrCopy', text: '複製文字', onclick: function () { copyText(ta.value); } }),
+      h('button', { type: 'button', id: 'ocrIndex', text: '存入搜尋', onclick: function () { pg.ocr = ta.value.trim(); dirty(); toast('已存入搜尋，首頁可以搜尋到這些字'); } }),
+      h('button', { type: 'button', id: 'ocrTxt', text: '匯出 .txt', onclick: function () { exportTxt(ta.value, A.note.title); } }));
+    info.replaceWith(warn); openPanel('筆跡轉文字', [warn, ta, h('div', { class: 'row' }, rows)]);
+  }
+  async function ocrIndexNote() {
+    var note = A.note, info = h('div', { class: 'note', text: '準備中…' }), todo = note.pages.filter(function (p) { return ocrStrokes(p.objs).length; });
+    if (!todo.length) { toast('這本筆記沒有手寫筆跡'); return; }
+    openPanel('辨識整本筆記', [info]);
+    try {
+      for (var i = 0; i < todo.length; i++) {
+        var r = await ocrRecognize(todo[i].objs, function (m) { info.textContent = m; }, '第 ' + (note.pages.indexOf(todo[i]) + 1) + ' 頁（' + (i + 1) + '/' + todo.length + '）：');
+        todo[i].ocr = r.text; dirty();
+      }
+    } catch (e) { if (e && e.message === 'cancel') { toast('已中止，完成的頁面已存入搜尋'); return; } info.textContent = '辨識失敗：' + (e && e.message || e); return; }
+    var all = note.pages.map(function (p, i) { return '—— 第 ' + (i + 1) + ' 頁 ——\n' + pageTextOf(p); }).join('\n\n');
+    var ta = h('textarea'); ta.value = all; ta.style.minHeight = '200px';
+    openPanel('整本文字', [h('div', { class: 'note', text: '已存入搜尋索引。可以修改後複製或匯出。' }), ta, h('div', { class: 'row' },
+      h('button', { type: 'button', class: 'primary', id: 'ocrTxt', text: '匯出 .txt', onclick: function () { exportTxt(ta.value, note.title); } }),
+      h('button', { type: 'button', id: 'ocrCopy', text: '複製全部', onclick: function () { copyText(ta.value); } }))]);
+  }
 
   /* voice input */
   var VO = { rec: null, text: '', lang: 'zh-TW' };
@@ -3204,6 +3347,13 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
         h('div', { class: 'lbl', text: '文字大小' }), sliderRow(0.8, 1.5, 0.05, function () { return Number(SET.fontScale) || 1; }, function (v) { SET.fontScale = Math.round(v * 100) / 100; applyFont(); }, saveSettings, function (v) { return Math.round(v * 100) + '%'; }),
         h('div', { class: 'row' }, h('button', { type: 'button', onclick: function () { SET.font = 'sys'; SET.fontScale = 1; saveSettings(); applyFont(); openSettings(); }, text: '恢復預設' }))
       ]),
+      grp('ocr', '筆跡轉文字', false, [
+        h('div', { class: 'note', text: '完全在這台裝置上辨識（繁體中文＋英文），不會上傳。第一次使用要下載約 6 MB 的辨識引擎，之後離線也能用。工整、較大的字準確度最好。' }),
+        h('div', { class: 'row' }, h('button', { type: 'button', id: 'ocrWarm', onclick: async function (e) {
+          var b0 = e.currentTarget; b0.disabled = true; b0.textContent = '下載中…';
+          try { await ocrWorker(); ocrIdle(); b0.textContent = '已下載，可離線使用'; } catch (er) { b0.textContent = '下載失敗，請連網後再試'; b0.disabled = false; }
+        }, text: '先下載辨識引擎' }))
+      ]),
       grp('tools', '工具列', false, [
         h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '要顯示的工具' }), show),
         h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '順序' }), ordBox)
@@ -3340,7 +3490,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
 
   function noteText(n) {
     var t = n.title + '\n';
-    n.pages.forEach(function (p) { p.objs.forEach(function (o) { if (T(o) === 'text') t += o.text + '\n'; }); });
+    n.pages.forEach(function (p) { p.objs.forEach(function (o) { if (T(o) === 'text') t += o.text + '\n'; }); if (p.ocr) t += p.ocr + '\n'; });
     return t.toLowerCase();
   }
   function renderNav() {
