@@ -146,15 +146,14 @@ details.grp > .gb { padding: 2px 14px 14px; display: flex; flex-direction: colum
 .cp { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fs, 1)); }
 .cp input { width: 40px; height: 40px; min-height: 40px; padding: 2px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
 #toolbar { z-index: 2; }
-#editor[data-focus="1"] > :not(#sheet) { opacity: 0 !important; pointer-events: none !important; transition: opacity .2s; }
-#editor[data-focus="1"] .pill, #editor[data-focus="1"] #edTop * { pointer-events: none !important; }
-#editor[data-focus="1"] #sheet { top: 0 !important; bottom: 0 !important; left: 0 !important; right: 0 !important; }
+#editor[data-focus="1"] > :not(#sheet):not(#edTop):not(#rightPill):not(#focusHandle) { opacity: 0 !important; pointer-events: none !important; transition: opacity .2s; }
+#editor[data-focus="1"] #leftPill { opacity: 0 !important; pointer-events: none !important; }
 #editor[data-tb="float"] #toolbar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); }
+#sheet { transform-origin: 50% 50%; }
 #editor[data-tb="float"] #toolbar[data-drag="1"] { transform: none; max-width: calc(100% - 24px); }
 #editor[data-tb="dock"][data-edge="top"] #edTop { background: var(--glass); border-bottom: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); align-items: center; padding: 8px 12px; }
 #editor[data-tb="dock"][data-edge="top"] #edTop .pill { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 #editor[data-tb="dock"][data-edge="top"] #toolbar { margin: 0 auto; max-width: none; flex: 0 1 auto; min-width: 0; }
-#editor[data-tb="dock"][data-edge="top"] #sheet { top: 64px; }
 #editor[data-tb="dock"]:not([data-edge="top"]) #edTop { bottom: 0; }
 #editor[data-tb="dock"]:not([data-edge="top"]) #toolbar { position: absolute; transition: none; }
 #editor[data-edge="bottom"] #toolbar { left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100% - 16px); bottom: 8px; transform: none; }
@@ -167,13 +166,10 @@ details.grp > .gb { padding: 2px 14px 14px; display: flex; flex-direction: colum
 .nchips .sw { width: 30px; height: 30px; min-width: 30px; min-height: 30px; }
 .wheel { display: block; margin: 0 auto; width: 260px; height: 260px; touch-action: none; }
 .hsvread { display: flex; gap: 12px; justify-content: center; align-items: center; font-size: calc(13px * var(--fs, 1)); color: var(--muted); font-variant-numeric: tabular-nums; }
-#editor[data-edge="bottom"] #sheet { bottom: 64px; }
 #editor[data-edge="bottom"] #pager { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
 #editor[data-edge="left"] #toolbar, #editor[data-edge="right"] #toolbar { top: 50%; transform: translateY(-50%); flex-direction: column; padding: 4px; }
 #editor[data-edge="left"] #toolbar { left: 8px; }
 #editor[data-edge="right"] #toolbar { right: 8px; }
-#editor[data-edge="left"] #sheet { left: 64px; }
-#editor[data-edge="right"] #sheet { right: 64px; }
 #editor[data-edge="left"] #drawer { left: 74px; }
 #editor[data-edge="left"] #pager, #editor[data-edge="right"] #pager { max-width: calc(100% - 140px); }
 #editor[data-edge="left"] #tg, #editor[data-edge="right"] #tg { flex-direction: column; width: 40px; height: auto; max-height: calc(100vh - 190px); overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; touch-action: pan-y; }
@@ -305,7 +301,6 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
 #editor[data-edge="bottom"] #rightPill { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
 #editor[data-tb="float"] #toolbar { top: 52px; }
 #editor[data-tb="dock"][data-edge="top"] #edTop { padding-top: 48px; }
-#editor[data-tb="dock"][data-edge="top"] #sheet { top: 112px; }
 #saved { left: 14px; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
 #info { bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
 #rightPill { left: 0; bottom: 0; flex-direction: column; gap: 2px; padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px)) calc(4px + env(safe-area-inset-left, 0px)); border-radius: 0 16px 0 0; border-left: 0; border-bottom: 0; }
@@ -503,6 +498,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     tool: 'pen', sel: [], penSeen: false, lastPen: 0, clip: null, pasteN: 0, calib: false, prevTool: 'pen'
   };
   var view = { x: 0, y: 0, s: 1 };
+  var ROT = 0, SHW = null, RG = { acc: 0, on: false };   /* canvas rotation (radians), last sheet layout, rotation-gesture state */
   function P() { return A.note.pages[A.pi]; }
   var PAGESIZES = [['A4', 210, 297], ['A5', 148, 210], ['B5', 176, 250], ['Letter', 216, 279], ['方形', 200, 200], ['16:9', 297, 167]];
   function mmPx(mm) { return Math.round(mm * 3.78); }
@@ -1389,9 +1385,14 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     view.s = s; view.x = (W - bw * s) / 2 - (pg.bg ? pg.bg.x * s : 0); view.y = 64; pg.view = view; delete pg.fit;
   }
   function resize() {
-    var r = sheet.getBoundingClientRect();
-    if (r.width < 2) return;
-    dpr = window.devicePixelRatio || 1; W = r.width; Hh = r.height;
+    var edr = $('#editor'), ew = edr.clientWidth, eh = edr.clientHeight;
+    if (ew < 2) return;
+    /* the sheet always fills the editor; while rotated it is a square big enough to cover every corner */
+    var rotated = Math.abs(ROT) > 1e-4, SS = Math.ceil(Math.hypot(ew, eh)), nw = rotated ? SS : ew, nh = rotated ? SS : eh;
+    if (SHW && (nw !== SHW.w || nh !== SHW.h)) { view.x += (nw - SHW.w) / 2; view.y += (nh - SHW.h) / 2; }
+    SHW = { w: nw, h: nh };
+    sheet.style.cssText += ';left:' + (ew - nw) / 2 + 'px;top:' + (eh - nh) / 2 + 'px;width:' + nw + 'px;height:' + nh + 'px;right:auto;bottom:auto;transform:' + (rotated ? 'rotate(' + ROT + 'rad)' : 'none');
+    dpr = window.devicePixelRatio || 1; W = nw; Hh = nh;
     var w = Math.max(1, Math.round(W * dpr)), hh = Math.max(1, Math.round(Hh * dpr));
     OV = Math.round(Math.min(W, Hh) * 0.3);
     while (OV > 0 && (W + 2 * OV) * (Hh + 2 * OV) * dpr * dpr > 12e6) OV -= 16;
@@ -1704,8 +1705,53 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (d > 120) dlog('!! main thread was blocked for about ' + Math.round(d) + 'ms');
   }, 100);
 
+  /* the canvas can be rotated: client (screen) <-> local sheet coordinates */
+  function edBox() { return $('#editor').getBoundingClientRect(); }
+  function toLocal(cx, cy) {
+    var er = edBox(), dx = cx - (er.left + er.width / 2), dy = cy - (er.top + er.height / 2), c = Math.cos(-ROT), sn = Math.sin(-ROT);
+    return { x: W / 2 + dx * c - dy * sn, y: Hh / 2 + dx * sn + dy * c };
+  }
+  function toClient(lx, ly) {
+    var er = edBox(), dx = lx - W / 2, dy = ly - Hh / 2, c = Math.cos(ROT), sn = Math.sin(ROT);
+    return { x: er.left + er.width / 2 + dx * c - dy * sn, y: er.top + er.height / 2 + dx * sn + dy * c };
+  }
+  function rotVec(dx, dy) { var c = Math.cos(-ROT), sn = Math.sin(-ROT); return [dx * c - dy * sn, dx * sn + dy * c]; }
+  function zoomTxt() { var d = Math.round(ROT * 180 / Math.PI); return Math.round(view.s * 100) + '%' + (d ? ' ↻' + d + '°' : ''); }
+  function setRot(a) {
+    while (a > Math.PI) a -= 2 * Math.PI; while (a <= -Math.PI) a += 2 * Math.PI;
+    var was = Math.abs(ROT) > 1e-4; ROT = Math.abs(a) < 1e-4 ? 0 : a;
+    if (was !== (Math.abs(ROT) > 1e-4)) resize(); else sheet.style.transform = ROT ? 'rotate(' + ROT + 'rad)' : '';
+    $('#zoom').textContent = zoomTxt();
+  }
+  /* put world point (wx,wy) under client point (cx,cy) with the current rotation and zoom */
+  function anchorView(wx, wy, cx, cy) {
+    var er = edBox(), dx = cx - (er.left + er.width / 2), dy = cy - (er.top + er.height / 2), c = Math.cos(-ROT), sn = Math.sin(-ROT);
+    var qx = W / 2 + dx * c - dy * sn, qy = Hh / 2 + dx * sn + dy * c;
+    view.x = qx - wx * view.s; view.y = qy - wy * view.s;
+  }
+  function viewGesture(pv, nx) {
+    var p = toLocal(pv.cx, pv.cy), wx = (p.x - view.x) / view.s, wy = (p.y - view.y) / view.s;
+    var ratio = (pv.d && nx.d) ? nx.d / pv.d : 1, ns = clamp(view.s * ratio, 0.25, 6);
+    if (pv.a !== undefined && nx.a !== undefined && SET.rotate !== false) {
+      var da = nx.a - pv.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+      RG.acc += da;
+      if (!RG.on && Math.abs(RG.acc) > 8 * Math.PI / 180) { RG.on = true; setRot(ROT + RG.acc); }
+      else if (RG.on) setRot(ROT + da);
+    }
+    view.s = ns; anchorView(wx, wy, nx.cx, nx.cy); schedView();
+  }
+  function snapRot() {
+    if (!RG.on) { RG = { acc: 0, on: false }; return; }
+    RG = { acc: 0, on: false };
+    var q = Math.round(ROT / (Math.PI / 2)) * Math.PI / 2;
+    if (Math.abs(ROT - q) < 4 * Math.PI / 180) {
+      var er = edBox(), cx = er.left + er.width / 2, cy = er.top + er.height / 2, p = toLocal(cx, cy), wx = (p.x - view.x) / view.s, wy = (p.y - view.y) / view.s;
+      setRot(q); anchorView(wx, wy, cx, cy); sched(true);
+    }
+    $('#zoom').textContent = zoomTxt();
+  }
   function toWorld(e) {
-    var r = live.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+    var p = toLocal(e.clientX, e.clientY), sx = p.x, sy = p.y;
     return { sx: sx, sy: sy, x: (sx - view.x) / view.s, y: (sy - view.y) / view.s };
   }
   function tiltOf(e) {
@@ -1740,7 +1786,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 28 版';
+  var APP_VER = '第 29 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -1764,7 +1810,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     setTimeout(function () { if (now() >= infoLock) el.textContent = ''; }, 2600);
   }
   function setInfo(e) {
-    if (e.type !== 'pointermove') $('#zoom').textContent = Math.round(view.s * 100) + '%';
+    if (e.type !== 'pointermove') $('#zoom').textContent = zoomTxt();
   }
 
   function placeIcon(x, y) {
@@ -1814,7 +1860,8 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (!pts.length) { g = null; return; }
     var cx = 0, cy = 0; pts.forEach(function (p) { cx += p.x; cy += p.y; });
     if (GS) GS.lk = null;
-    g = { cx: cx / pts.length, cy: cy / pts.length, d: pts.length > 1 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0, n: pts.length };
+    g = { cx: cx / pts.length, cy: cy / pts.length, d: pts.length > 1 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0, n: pts.length, a: pts.length > 1 ? Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) : undefined };
+    RG = { acc: 0, on: false };
   }
   function applyG() {
     var pts = Array.from(tpos.values());
@@ -1833,11 +1880,9 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
         }
         if (lk.ax === 'x') cy = g.cy; else cx = g.cx;
       }
-      var r = live.getBoundingClientRect(), ratio = (g.d && d) ? d / g.d : 1, ns = clamp(view.s * ratio, 0.25, 6);
-      var wx = (g.cx - r.left - view.x) / view.s, wy = (g.cy - r.top - view.y) / view.s;
-      view.s = ns; view.x = cx - r.left - wx * ns; view.y = cy - r.top - wy * ns; schedView();
+      viewGesture(g, { cx: cx, cy: cy, d: d, a: pts.length > 1 ? Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) : undefined });
     }
-    g = { cx: cx, cy: cy, d: d, n: pts.length };
+    g = { cx: cx, cy: cy, d: d, n: pts.length, a: pts.length > 1 ? Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) : undefined };
   }
   function startGesture(e) {
     if (cur && cur.type === 'touch') { cancelCur(); }
@@ -1905,7 +1950,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
         if (now() - cur.t > 1200) { dlog('  previous pen stroke never ended; closing it'); endCur(false); }
         else { dlog('  ignored: pen is writing'); return; }
       }
-      var lr = live.getBoundingClientRect(), rz = RUL.on ? rulerZone(e.clientX - lr.left, e.clientY - lr.top) : null;
+      var lr = toLocal(e.clientX, e.clientY), rz = RUL.on ? rulerZone(lr.x, lr.y) : null;
       if (penActive() && rz !== 'body' && rz !== 'rot') { dlog('  ignored: pen nearby'); return; }
       var tn = now();
       tpos.forEach(function (v, k) { if (tn - v.t > 5000) tpos.delete(k); });
@@ -2080,7 +2125,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     var inT = tpos.delete(e.pointerId);
     if (inT && gesture) {
       if (tpos.size === 0) {
-        gesture = false; g = null; dirty();
+        gesture = false; g = null; dirty(); snapRot();
         var gs = GS; GS = null;
         if (gs && SET.tapGest !== false && now() - gs.t0 < 350 && gs.moved < 14) tapGesture(gs.maxN);
       } else resetG();
@@ -2169,7 +2214,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   /* second, independent pinch path based on touch events: two fingers on the canvas always pan/zoom */
   var TP = null;
   function directTouches(e) { return Array.from(e.touches).filter(function (t) { return t.touchType !== 'stylus'; }); }
-  function tpRead(ts) { return { cx: (ts[0].clientX + ts[1].clientX) / 2, cy: (ts[0].clientY + ts[1].clientY) / 2, d: Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY) }; }
+  function tpRead(ts) { return { cx: (ts[0].clientX + ts[1].clientX) / 2, cy: (ts[0].clientY + ts[1].clientY) / 2, d: Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY), a: Math.atan2(ts[1].clientY - ts[0].clientY, ts[1].clientX - ts[0].clientX) }; }
   live.addEventListener('touchstart', function (e) {
     if (!A.note) return;
     var ts = directTouches(e);
@@ -2177,7 +2222,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if ((cur && cur.type === 'pen') || penActive()) return;
     if (cur && cur.type === 'touch' && now() - cur.t0 > 350 && (cur.travel || 0) > 20) return;
     if (cur && cur.type === 'touch') cancelCur();
-    TP = tpRead(ts); dlog('touch events: two-finger pan/zoom'); e.preventDefault();
+    TP = tpRead(ts); RG = { acc: 0, on: false }; dlog('touch events: two-finger pan/zoom'); e.preventDefault();
   }, { passive: false });
   live.addEventListener('touchmove', function (e) {
     if (!TP) return;
@@ -2185,24 +2230,20 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     var ts = directTouches(e); if (ts.length < 2) return;
     e.preventDefault();
     var n = tpRead(ts);
-    var r = live.getBoundingClientRect(), ratio = (TP.d && n.d) ? n.d / TP.d : 1, ns = clamp(view.s * ratio, 0.25, 6);
-    var wx = (TP.cx - r.left - view.x) / view.s, wy = (TP.cy - r.top - view.y) / view.s;
-    view.s = ns; view.x = n.cx - r.left - wx * ns; view.y = n.cy - r.top - wy * ns; TP = n; schedView(); setInfo(e);
+    viewGesture(TP, n); TP = n; setInfo(e);
   }, { passive: false });
-  function tpEnd(e) { if (TP && e.touches.length < 2) { TP = null; dirty(); } }
+  function tpEnd(e) { if (TP && e.touches.length < 2) { TP = null; dirty(); snapRot(); } }
   live.addEventListener('touchend', tpEnd); live.addEventListener('touchcancel', tpEnd);
   live.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   /* hold one finger still for 0.5 s: hide / show every control, leaving only the canvas */
   var HOLDF = null, HOLDT = null, lastFocusT = 0;
   function clearHoldF() { if (HOLDF) { clearTimeout(HOLDF.t); HOLDF = null; } }
   function setFocus(on) {
-    var ed = $('#editor'), b0 = sheet.getBoundingClientRect();
+    var ed = $('#editor');
     A.focus = !!on; ed.dataset.focus = on ? '1' : '';
     closePop(); closeDrawer();
-    resize(); var b1 = sheet.getBoundingClientRect();
-    view.x += b0.left - b1.left; view.y += b0.top - b1.top;
     sched(true); dirty();
-    if (on) toast('只顯示畫布：從頂端橫條往下滑可恢復');
+    if (on) toast('專注模式：只留工具列與復原；從頂端橫條往下滑可恢復');
   }
   function fireFocus() {
     HOLDF = null; HOLDT = null; if (!A.note || SET.focusHold === false) return;
@@ -2271,12 +2312,12 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   live.addEventListener('wheel', function (e) {
     if (!A.note) return;
     e.preventDefault();
-    var r = live.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    var lp = toLocal(e.clientX, e.clientY), px = lp.x, py = lp.y;
     if (e.ctrlKey) {
       var ns = clamp(view.s * Math.exp(-e.deltaY * 0.01), 0.25, 6), wx = (px - view.x) / view.s, wy = (py - view.y) / view.s;
       view.s = ns; view.x = px - wx * ns; view.y = py - wy * ns;
-    } else { view.x -= e.deltaX; view.y -= e.deltaY; }
-    schedView(); dirty(); $('#zoom').textContent = Math.round(view.s * 100) + '%';
+    } else { var rv = rotVec(e.deltaX, e.deltaY); view.x -= rv[0]; view.y -= rv[1]; }
+    schedView(); dirty(); $('#zoom').textContent = zoomTxt();
   }, { passive: false });
 
   document.addEventListener('keydown', function (e) {
@@ -2540,7 +2581,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     closePop(); toast('按住畫面並拖曳，提筆即吸取顏色');
     var b = $('#base'), L = null, pid = null;
     function sample(e) {
-      var r = b.getBoundingClientRect(), px = Math.round((e.clientX - r.left) * b.width / r.width), py = Math.round((e.clientY - r.top) * b.height / r.height), bc = b.getContext('2d'), Z = 15, hz = 7;
+      var lp = toLocal(e.clientX, e.clientY), px = Math.round((lp.x + OV) * dpr), py = Math.round((lp.y + OV) * dpr), bc = b.getContext('2d'), Z = 15, hz = 7;
       px = clamp(px, 0, b.width - 1); py = clamp(py, 0, b.height - 1);
       var d = bc.getImageData(px, py, 1, 1).data, hex = '#' + [d[0], d[1], d[2]].map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
       var zc = L.cv.getContext('2d'); zc.imageSmoothingEnabled = false; zc.clearRect(0, 0, 132, 132);
@@ -2849,7 +2890,8 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     var ed = $('#editor').getBoundingClientRect(), bw = bar.offsetWidth, bh = bar.offsetHeight, left, top;
     if (A.sel.length && A.note) {
       var u = unionBounds(selObjs()); if (!u) return;
-      var x0 = u[0] * view.s + view.x, x1 = u[2] * view.s + view.x, y0 = u[1] * view.s + view.y, y1 = u[3] * view.s + view.y;
+      var cs4 = [[u[0], u[1]], [u[2], u[1]], [u[0], u[3]], [u[2], u[3]]].map(function (q) { var c = toClient(q[0] * view.s + view.x, q[1] * view.s + view.y); return [c.x - ed.left, c.y - ed.top]; });
+      var x0 = Math.min.apply(null, cs4.map(function (q) { return q[0]; })), x1 = Math.max.apply(null, cs4.map(function (q) { return q[0]; })), y0 = Math.min.apply(null, cs4.map(function (q) { return q[1]; })), y1 = Math.max.apply(null, cs4.map(function (q) { return q[1]; }));
       left = (x0 + x1) / 2 - bw / 2; top = y1 + 22;
       if (top + bh > ed.height - 20) top = y0 - bh - 44;
       if (top < 60) top = Math.max(60, Math.min(ed.height - bh - 20, y1 - bh - 10));
@@ -2872,7 +2914,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     $('#pageMenu').onclick = openPageMenu;
     $('#pagesBtn').onclick = function () { if (drawerTab === 'pages') closeDrawer(); else openDrawer('pages'); };
     $('#layersBtn').onclick = function () { if (drawerTab === 'layers') closeDrawer(); else openDrawer('layers'); };
-    $('#zoom').onclick = function () { view.x = 0; view.y = 0; view.s = 1; sched(true); refreshTop(); dirty(); };
+    $('#zoom').onclick = function () { if (ROT) setRot(0); view.x = 0; view.y = 0; view.s = 1; sched(true); refreshTop(); dirty(); };
   }
   var thumbCache = new WeakMap(), drawerTab = null;
   async function thumbOf(pg) {
@@ -3041,7 +3083,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     $('#pgInfo').textContent = (A.pi + 1) + ' / ' + A.note.pages.length;
     $('#prevPg').disabled = A.pi === 0; $('#nextPg').disabled = A.pi === A.note.pages.length - 1;
     var hh = HH(); $('#undo').disabled = !hh.u.length; $('#redo').disabled = !hh.r.length;
-    $('#zoom').textContent = Math.round(view.s * 100) + '%';
+    $('#zoom').textContent = zoomTxt();
   }
   function showPage(i) {
     A.pi = clamp(i, 0, A.note.pages.length - 1);
@@ -5394,7 +5436,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       });
       setInterval(function () { if (window.__pendingReload && !A.note) location.reload(); }, 1500);
     }).catch(function () {});
-    window.__app = { wrapAll: wrapAll, groupSel: groupSel, ungroupSel: ungroupSel, promptText: promptText, shExportXlsx: shExportXlsx, shImportXlsx: shImportXlsx, shPasteText: shPasteText, shFill: shFill, shSetSel: shSetSel, shMergeCells: shMergeCells, shActivate: shActivate, shEval: function (o, r, c) { return shText(o, r, c); }, newSheet: newSheet, shSetValue: shSetValue, shInsertDefault: shInsertDefault, shCsv: shCsv, colName: colName, OCR: OCR, ocrEngine: ocrEngine, ocrLineText: ocrLineText, ocrRender: ocrRender, ocrGroup: ocrGroup, A: A, TS: TS, RUL: RUL, P: function () { return A.note && P(); }, exportNote: exportNote, enqueue: enqueue, flushQueue: flushQueue, getSET: function () { return SET; }, getView: function () { return view; }, recognize: recognize, importFiles: importFiles, CVname: function () { return CV.name; } };
+    window.__app = { getRot: function () { return ROT; }, wrapAll: wrapAll, groupSel: groupSel, ungroupSel: ungroupSel, promptText: promptText, shExportXlsx: shExportXlsx, shImportXlsx: shImportXlsx, shPasteText: shPasteText, shFill: shFill, shSetSel: shSetSel, shMergeCells: shMergeCells, shActivate: shActivate, shEval: function (o, r, c) { return shText(o, r, c); }, newSheet: newSheet, shSetValue: shSetValue, shInsertDefault: shInsertDefault, shCsv: shCsv, colName: colName, OCR: OCR, ocrEngine: ocrEngine, ocrLineText: ocrLineText, ocrRender: ocrRender, ocrGroup: ocrGroup, A: A, TS: TS, RUL: RUL, P: function () { return A.note && P(); }, exportNote: exportNote, enqueue: enqueue, flushQueue: flushQueue, getSET: function () { return SET; }, getView: function () { return view; }, recognize: recognize, importFiles: importFiles, CVname: function () { return CV.name; } };
   }
   start();
 })();
