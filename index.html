@@ -310,7 +310,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
 #info { bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
 #rightPill { left: 0; bottom: 0; flex-direction: column; gap: 2px; padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px)) calc(4px + env(safe-area-inset-left, 0px)); border-radius: 0 16px 0 0; border-left: 0; border-bottom: 0; }
 #editor[data-edge="bottom"] #rightPill { bottom: 0; }
-#saved { display: none !important; }
+#saved, #info { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -751,12 +751,19 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     else if (o.kind === 'ellipse') ctx.ellipse(x0 + w / 2, y0 + hh / 2, Math.max(w / 2, 0.01), Math.max(hh / 2, 0.01), 0, 0, Math.PI * 2);
     else if (o.kind === 'table') {
       ctx.rect(x0, y0, w, hh);
-      for (i = 1; i < (o.rows || 1); i++) { ctx.moveTo(x0, y0 + hh * i / o.rows); ctx.lineTo(x0 + w, y0 + hh * i / o.rows); }
-      for (i = 1; i < (o.cols || 1); i++) { ctx.moveTo(x0 + w * i / o.cols, y0); ctx.lineTo(x0 + w * i / o.cols, y0 + hh); }
+      var trf = tblFr(o, 'rs', o.rows || 1), tcf = tblFr(o, 'cs', o.cols || 1);
+      for (i = 1; i < trf.length - 1; i++) { ctx.moveTo(x0, y0 + hh * trf[i]); ctx.lineTo(x0 + w, y0 + hh * trf[i]); }
+      for (i = 1; i < tcf.length - 1; i++) { ctx.moveTo(x0 + w * tcf[i], y0); ctx.lineTo(x0 + w * tcf[i], y0 + hh); }
     } else { q = polyOf(o); ctx.moveTo(q[0][0], q[0][1]); for (i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); }
     ctx.stroke(); ctx.restore();
   }
 
+  /* simple table: column / row boundaries are fractions (o.cs, o.rs), equal by default */
+  function tblFr(o, key, n) {
+    var a = o[key], r = [0], i;
+    if (a && a.length === n - 1) { for (i = 0; i < a.length; i++) r.push(a[i]); } else { for (i = 1; i < n; i++) r.push(i / n); }
+    r.push(1); return r;
+  }
   var mctx = document.createElement('canvas').getContext('2d');
   var wrapCache = new WeakMap();
   function wrapText(o) {
@@ -913,8 +920,9 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       for (i = 0; i < q.length; i++) { var n = q[(i + 1) % q.length]; if (d2seg(x, y, q[i][0], q[i][1], n[0], n[1]) <= r) return true; }
       if (o.kind === 'table') {
         var tx0 = Math.min(o.x1, o.x2), ty0 = Math.min(o.y1, o.y2), tw = Math.abs(o.x2 - o.x1), th = Math.abs(o.y2 - o.y1);
-        for (i = 1; i < o.rows; i++) if (d2seg(x, y, tx0, ty0 + th * i / o.rows, tx0 + tw, ty0 + th * i / o.rows) <= r) return true;
-        for (i = 1; i < o.cols; i++) if (d2seg(x, y, tx0 + tw * i / o.cols, ty0, tx0 + tw * i / o.cols, ty0 + th) <= r) return true;
+        var hrf = tblFr(o, 'rs', o.rows), hcf = tblFr(o, 'cs', o.cols);
+        for (i = 1; i < o.rows; i++) if (d2seg(x, y, tx0, ty0 + th * hrf[i], tx0 + tw, ty0 + th * hrf[i]) <= r) return true;
+        for (i = 1; i < o.cols; i++) if (d2seg(x, y, tx0 + tw * hcf[i], ty0, tx0 + tw * hcf[i], ty0 + th) <= r) return true;
       }
       return false;
     }
@@ -1479,9 +1487,26 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     P().objs = before.map(function (o) { var mv = moves[o.id]; return mv ? moveObj(o, mv[0], mv[1]) : o; });
     commit(before); sched(true); placeSelBar(); toast('已整理成一行（' + cl.length + ' 個字）');
   }
+  function tblLineHit(w) {
+    if (A.sel.length !== 1) return null;
+    var t = objById(A.sel[0]); if (!t || T(t) !== 'shape' || t.kind !== 'table' || t.rot) return null;
+    var r = tblRect(t), fx = tblFr(t, 'cs', t.cols), fy = tblFr(t, 'rs', t.rows), tol = 16 / view.s, best = null, bd = 1e9, i, d, W0 = r[2] - r[0], H0 = r[3] - r[1];
+    if (w.y >= r[1] - tol && w.y <= r[3] + tol) for (i = 1; i < t.cols; i++) { d = Math.abs(w.x - (r[0] + W0 * fx[i])); if (d < tol && d < bd) { bd = d; best = { id: t.id, axis: 'c', i: i }; } }
+    if (w.x >= r[0] - tol && w.x <= r[2] + tol) for (i = 1; i < t.rows; i++) { d = Math.abs(w.y - (r[1] + H0 * fy[i])); if (d < tol && d < bd) { bd = d; best = { id: t.id, axis: 'r', i: i }; } }
+    return best;
+  }
+  function tblLineMove(w) {
+    var t0 = cur.before.filter(function (q) { return q.id === cur.tid; })[0]; if (!t0) return;
+    var r = tblRect(t0), n = cur.axis === 'c' ? t0.cols : t0.rows, fr = tblFr(t0, cur.axis === 'c' ? 'cs' : 'rs', n), size = cur.axis === 'c' ? r[2] - r[0] : r[3] - r[1];
+    var f = ((cur.axis === 'c' ? w.x - r[0] : w.y - r[1])) / Math.max(1, size), lo = fr[cur.i - 1] + 14 / Math.max(1, size), hi = fr[cur.i + 1] - 14 / Math.max(1, size);
+    if (hi < lo) return; f = clamp(f, lo, hi); cur.moved = cur.moved || Math.abs(f - fr[cur.i]) * size * view.s > 2;
+    var nf = fr.slice(1, -1); nf[cur.i - 1] = f;
+    P().objs = cur.before.map(function (q) { if (q.id !== cur.tid) return q; var o2 = Object.assign({}, q); o2[cur.axis === 'c' ? 'cs' : 'rs'] = nf; return o2; });
+    sched(true);
+  }
   function tblSet(id, key, d) {
     var before = P().objs;
-    P().objs = before.map(function (o) { return o.id === id ? Object.assign({}, o, (function () { var r = {}; r[key] = Math.max(1, Math.min(20, (o[key] || 1) + d)); return r; })()) : o; });
+    P().objs = before.map(function (o) { return o.id === id ? Object.assign({}, o, (function () { var r = {}; r[key] = Math.max(1, Math.min(20, (o[key] || 1) + d)); r[key === 'rows' ? 'rs' : 'cs'] = undefined; return r; })()) : o; });
     commit(before); sched(true);
   }
   /* handwriting inside a table lands in that cell: tag on pen-up, fit after a short pause */
@@ -1489,8 +1514,10 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   function tblRect(t) { return [Math.min(t.x1, t.x2), Math.min(t.y1, t.y2), Math.max(t.x1, t.x2), Math.max(t.y1, t.y2)]; }
   function cellOf(t, x, y) {
     var r = tblRect(t); if (x < r[0] || x > r[2] || y < r[1] || y > r[3]) return null;
-    var cw = (r[2] - r[0]) / t.cols, ch = (r[3] - r[1]) / t.rows;
-    return { r: Math.min(t.rows - 1, Math.floor((y - r[1]) / ch)), c: Math.min(t.cols - 1, Math.floor((x - r[0]) / cw)), x0: r[0], y0: r[1], cw: cw, ch: ch };
+    var fx = tblFr(t, 'cs', t.cols), fy = tblFr(t, 'rs', t.rows), W0 = r[2] - r[0], H0 = r[3] - r[1], cc = 0, rr = 0;
+    while (cc < t.cols - 1 && x > r[0] + W0 * fx[cc + 1]) cc++;
+    while (rr < t.rows - 1 && y > r[1] + H0 * fy[rr + 1]) rr++;
+    return { r: rr, c: cc, x0: r[0] + W0 * fx[cc], y0: r[1] + H0 * fy[rr], cw: W0 * (fx[cc + 1] - fx[cc]), ch: H0 * (fy[rr + 1] - fy[rr]) };
   }
   function cellTag(st) {
     if (SET.cellAuto === false || !st.pts || !st.pts.length) return;
@@ -1504,7 +1531,8 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (!A.note) return;
     if (cur) { cellTimer = setTimeout(function () { cellFit(key); }, 600); return; }
     var id = key.split(':')[0], rc = key.split(':')[1].split(','), t = objById(id); if (!t) return;
-    var r = tblRect(t), cw = (r[2] - r[0]) / t.cols, ch = (r[3] - r[1]) / t.rows, x0 = r[0] + cw * +rc[1], y0 = r[1] + ch * +rc[0];
+    var r = tblRect(t), fx = tblFr(t, 'cs', t.cols), fy = tblFr(t, 'rs', t.rows), W0 = r[2] - r[0], H0 = r[3] - r[1];
+    var x0 = r[0] + W0 * fx[+rc[1]], y0 = r[1] + H0 * fy[+rc[0]], cw = W0 * (fx[+rc[1] + 1] - fx[+rc[1]]), ch = H0 * (fy[+rc[0] + 1] - fy[+rc[0]]);
     var grp = P().objs.filter(function (o) {
       if (o.cell !== key) return false; var b = bounds(o), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
       return cx > x0 - cw * 0.5 && cx < x0 + cw * 1.5 && cy > y0 - ch * 0.5 && cy < y0 + ch * 1.5;
@@ -1536,18 +1564,18 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     return pts.length === 1 ? false : false;
   }
   function tidyTable(t) {
-    var x0 = Math.min(t.x1, t.x2), x1 = Math.max(t.x1, t.x2), y0 = Math.min(t.y1, t.y2), y1 = Math.max(t.y1, t.y2), cw = (x1 - x0) / t.cols, ch = (y1 - y0) / t.rows, groups = {};
+    var x0 = Math.min(t.x1, t.x2), x1 = Math.max(t.x1, t.x2), y0 = Math.min(t.y1, t.y2), y1 = Math.max(t.y1, t.y2), groups = {};
     P().objs.forEach(function (o) {
       if (o.id === t.id || (T(o) === 'shape' && (o.kind === 'table' || o.kind === 'conn')) || !canTouch(o)) return;
       var b = bounds(o), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
       if (cx < x0 || cx > x1 || cy < y0 || cy > y1) return;
-      var key = Math.min(t.rows - 1, Math.floor((cy - y0) / ch)) + ',' + Math.min(t.cols - 1, Math.floor((cx - x0) / cw));
+      var cl0 = cellOf(t, cx, cy), key = cl0.r + ',' + cl0.c;
       (groups[key] || (groups[key] = [])).push(o);
     });
     var moves = {}, n = 0;
     Object.keys(groups).forEach(function (k) {
-      var rc = k.split(','), u = unionBounds(groups[k]);
-      var dx = x0 + cw * (+rc[1] + 0.5) - (u[0] + u[2]) / 2, dy = y0 + ch * (+rc[0] + 0.5) - (u[1] + u[3]) / 2;
+      var rc = k.split(','), u = unionBounds(groups[k]), fx2 = tblFr(t, 'cs', t.cols), fy2 = tblFr(t, 'rs', t.rows);
+      var dx = x0 + (x1 - x0) * (fx2[+rc[1]] + fx2[+rc[1] + 1]) / 2 - (u[0] + u[2]) / 2, dy = y0 + (y1 - y0) * (fy2[+rc[0]] + fy2[+rc[0] + 1]) / 2 - (u[1] + u[3]) / 2;
       groups[k].forEach(function (o) { moves[o.id] = [dx, dy]; }); n++;
     });
     if (!n) { toast('格子裡還沒有內容'); return; }
@@ -1643,7 +1671,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 24 版';
+  var APP_VER = '第 25 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -1754,7 +1782,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   function cancelCur() {
     if (cur) clearTimeout(cur.ht);
     if (cur && cur.mode === 'erase' && cur.before !== P().objs) P().objs = cur.before;
-    if (cur && (cur.mode === 'move' || cur.mode === 'resize' || cur.mode === 'rotate' || cur.mode === 'scale' || cur.mode === 'shsize') && cur.before) P().objs = cur.before;
+    if (cur && (cur.mode === 'move' || cur.mode === 'resize' || cur.mode === 'rotate' || cur.mode === 'scale' || cur.mode === 'shsize' || cur.mode === 'tline') && cur.before) P().objs = cur.before;
     cur = null; sched(true);
   }
 
@@ -1865,13 +1893,15 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       if (!TS.icon.name) { openPopFor('icon'); return; }
       placeIcon(w.x, w.y); return;
     } else if (tool === 'select') {
-      var o, hp, ri = A.sel.length ? rotInfo() : null, shd = A.sel.length ? scaleHandle() : null;
+      var o, hp, tlh, ri = A.sel.length ? rotInfo() : null, shd = A.sel.length ? scaleHandle() : null;
       if (shBegin(w, e)) {
         /* a table cell, header or fill handle was grabbed */
       } else if (ri && Math.hypot((ri.x - w.x) * view.s, (ri.y - w.y) * view.s) < 28) {
         cur.mode = 'rotate'; cur.before = pg.objs; cur.cx = ri.cx; cur.cy = ri.cy; cur.base = ri.base; cur.a0 = Math.atan2(w.y - ri.cy, w.x - ri.cx);
       } else if (shd && Math.hypot((shd.x - w.x) * view.s, (shd.y - w.y) * view.s) < 28) {
         cur.mode = 'scale'; cur.before = pg.objs; cur.ax = shd.u[0]; cur.ay = shd.u[1]; cur.hx = shd.x; cur.hy = shd.y;
+      } else if ((tlh = tblLineHit(w)) && !(ri && Math.hypot((ri.x - w.x) * view.s, (ri.y - w.y) * view.s) < 28)) {
+        cur.mode = 'tline'; cur.before = pg.objs; cur.tid = tlh.id; cur.axis = tlh.axis; cur.i = tlh.i; cur.moved = false;
       } else if (A.sel.length === 1 && (o = objById(A.sel[0])) && (hp = handlePos(o)) && Math.hypot((hp[0] - w.x) * view.s, (hp[1] - w.y) * view.s) < 26) {
         cur.mode = 'resize'; cur.before = pg.objs; cur.rid = o.id;
       } else {
@@ -1942,6 +1972,8 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       w = toWorld(e); cur.moved = true;
       P().objs = P().objs.map(function (o) { return o.id === cur.rid ? resizeTo(o, w.x, w.y) : o; });
       sched(true);
+    } else if (cur.mode === 'tline') {
+      tblLineMove(toWorld(e));
     } else if (cur.mode && cur.mode.indexOf('sh') === 0) {
       shMove(toWorld(e));
     } else if (cur.mode === 'rotate') {
@@ -2015,6 +2047,9 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     } else if (c.mode === 'erase') {
       if (c.before !== pg.objs) commit(c.before);
       sched(true); if (!c.tmp) afterUse('eraser');
+    } else if (c.mode === 'tline') {
+      if (c.moved) commit(c.before); else P().objs = c.before;
+      sched(true);
     } else if (c.mode && c.mode.indexOf('sh') === 0 && c.mode !== 'shape') {
       shUp(c);
     } else if (c.mode === 'shape') {
@@ -2975,7 +3010,50 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     return new Promise(function (res) {
       var ta = h('textarea', { placeholder: '輸入文字…' }); ta.value = value || '';
       function done(v) { closePanel(); res(v); }
-      openPanel(title, [ta, h('div', { class: 'row' },
+      var LRE = { num: /^(\s*)(\d+)\.\s/, dot: /^(\s*)•\s/, chk: /^(\s*)[☐☑]\s/ };
+      function lineInfo() {
+        var v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, s0 = v.lastIndexOf('\n', a - 1) + 1, e0 = v.indexOf('\n', b); if (e0 < 0) e0 = v.length;
+        return { v: v, a: a, b: b, s0: s0, e0: e0 };
+      }
+      function renumber(lines, idx) {
+        var m = LRE.num.exec(lines[idx]); if (!m) return; var ind = m[1], st = idx, en = idx, i;
+        while (st > 0 && (m = LRE.num.exec(lines[st - 1])) && m[1] === ind) st--;
+        while (en < lines.length - 1 && (m = LRE.num.exec(lines[en + 1])) && m[1] === ind) en++;
+        var n = +LRE.num.exec(lines[st])[2];
+        for (i = st; i <= en; i++) lines[i] = lines[i].replace(LRE.num, ind + (n++) + '. ');
+      }
+      function applyList(kind) {
+        var L = lineInfo(), block = L.v.slice(L.s0, L.e0).split('\n'), all = block.every(function (q) { return !q.trim() || LRE[kind].test(q); }), n = 1;
+        block = block.map(function (q) {
+          var body = q.replace(/^(\s*)(\d+\.|•|[☐☑])\s/, '$1');
+          if (all) return body;
+          var ind = /^\s*/.exec(body)[0]; return ind + (kind === 'num' ? (n++) + '. ' : kind === 'dot' ? '• ' : '☐ ') + body.slice(ind.length);
+        });
+        var out = L.v.slice(0, L.s0) + block.join('\n') + L.v.slice(L.e0); ta.value = out; ta.setSelectionRange(L.s0, L.s0 + block.join('\n').length); ta.focus();
+      }
+      function indentSel(d) {
+        var L = lineInfo(), block = L.v.slice(L.s0, L.e0).split('\n').map(function (q) { return d > 0 ? '  ' + q : q.replace(/^ {1,2}/, ''); });
+        ta.value = L.v.slice(0, L.s0) + block.join('\n') + L.v.slice(L.e0); ta.setSelectionRange(L.s0, L.s0 + block.join('\n').length); ta.focus();
+      }
+      ta.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+        var L = lineInfo(), line = L.v.slice(L.s0, L.a), m, kind = null;
+        if ((m = LRE.num.exec(line))) kind = 'num'; else if ((m = LRE.dot.exec(line))) kind = 'dot'; else if ((m = LRE.chk.exec(line))) kind = 'chk';
+        if (!kind || L.a !== L.b) return;
+        e.preventDefault();
+        if (line.length === m[0].length) { /* empty item: leave the list */ ta.value = L.v.slice(0, L.s0) + L.v.slice(L.a); ta.setSelectionRange(L.s0, L.s0); return; }
+        var pre = kind === 'num' ? m[1] + (+m[2] + 1) + '. ' : kind === 'dot' ? m[1] + '• ' : m[1] + '☐ ';
+        var nv = L.v.slice(0, L.a) + '\n' + pre + L.v.slice(L.a), pos = L.a + 1 + pre.length;
+        if (kind === 'num') { var lines = nv.split('\n'), li = nv.slice(0, pos).split('\n').length - 1; renumber(lines, li); nv = lines.join('\n'); pos = lines.slice(0, li).join('\n').length + (li ? 1 : 0) + lines[li].length; }
+        ta.value = nv; ta.setSelectionRange(pos, pos);
+      });
+      var tools = h('div', { class: 'row' },
+        h('button', { type: 'button', text: '1. 編號', onclick: function () { applyList('num'); } }),
+        h('button', { type: 'button', text: '• 項目', onclick: function () { applyList('dot'); } }),
+        h('button', { type: 'button', text: '☐ 核取', onclick: function () { applyList('chk'); } }),
+        h('button', { type: 'button', text: '→ 縮排', onclick: function () { indentSel(1); } }),
+        h('button', { type: 'button', text: '← 縮排', onclick: function () { indentSel(-1); } }));
+      openPanel(title, [tools, ta, h('div', { class: 'row' },
         h('button', { type: 'button', class: 'primary', onclick: function () { done(ta.value); }, text: '完成' }),
         h('button', { type: 'button', onclick: function () { done(null); }, text: '取消' }))]);
       setTimeout(function () { ta.focus(); }, 60);
@@ -5204,7 +5282,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       });
       setInterval(function () { if (window.__pendingReload && !A.note) location.reload(); }, 1500);
     }).catch(function () {});
-    window.__app = { shExportXlsx: shExportXlsx, shImportXlsx: shImportXlsx, shPasteText: shPasteText, shFill: shFill, shSetSel: shSetSel, shMergeCells: shMergeCells, shActivate: shActivate, shEval: function (o, r, c) { return shText(o, r, c); }, newSheet: newSheet, shSetValue: shSetValue, shInsertDefault: shInsertDefault, shCsv: shCsv, colName: colName, OCR: OCR, ocrEngine: ocrEngine, ocrLineText: ocrLineText, ocrRender: ocrRender, ocrGroup: ocrGroup, A: A, TS: TS, RUL: RUL, P: function () { return A.note && P(); }, exportNote: exportNote, enqueue: enqueue, flushQueue: flushQueue, getSET: function () { return SET; }, getView: function () { return view; }, recognize: recognize, importFiles: importFiles, CVname: function () { return CV.name; } };
+    window.__app = { promptText: promptText, shExportXlsx: shExportXlsx, shImportXlsx: shImportXlsx, shPasteText: shPasteText, shFill: shFill, shSetSel: shSetSel, shMergeCells: shMergeCells, shActivate: shActivate, shEval: function (o, r, c) { return shText(o, r, c); }, newSheet: newSheet, shSetValue: shSetValue, shInsertDefault: shInsertDefault, shCsv: shCsv, colName: colName, OCR: OCR, ocrEngine: ocrEngine, ocrLineText: ocrLineText, ocrRender: ocrRender, ocrGroup: ocrGroup, A: A, TS: TS, RUL: RUL, P: function () { return A.note && P(); }, exportNote: exportNote, enqueue: enqueue, flushQueue: flushQueue, getSET: function () { return SET; }, getView: function () { return view; }, recognize: recognize, importFiles: importFiles, CVname: function () { return CV.name; } };
   }
   start();
 })();
