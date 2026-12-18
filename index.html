@@ -1292,7 +1292,11 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       if (A.sh) drawShSel(lctx);
       lctx.save();
       lctx.lineWidth = 1.5 / view.s; lctx.setLineDash([6 / view.s, 4 / view.s]); lctx.strokeStyle = '#2f6fed';
-      for (i = 0; i < A.sel.length; i++) {
+      if (A.sel.length > 1) {
+        var gu = unionBounds(selObjs()), gp = 5 / view.s;
+        if (gu) { lctx.fillStyle = 'rgba(47,111,237,.05)'; lctx.fillRect(gu[0] - gp, gu[1] - gp, gu[2] - gu[0] + gp * 2, gu[3] - gu[1] + gp * 2); lctx.setLineDash([]); lctx.lineWidth = 2 / view.s; lctx.strokeRect(gu[0] - gp, gu[1] - gp, gu[2] - gu[0] + gp * 2, gu[3] - gu[1] + gp * 2); lctx.lineWidth = 1.5 / view.s; lctx.setLineDash([6 / view.s, 4 / view.s]); }
+      }
+      for (i = 0; i < A.sel.length && A.sel.length === 1; i++) {
         o = objById(A.sel[i]); if (!o) continue;
         if (o.rot) {
           var rc = rotC(o), b0 = bounds0(o); lctx.save(); lctx.translate(rc[0], rc[1]); lctx.rotate(o.rot); lctx.translate(-rc[0], -rc[1]);
@@ -1320,9 +1324,10 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
         lctx.fillStyle = 'rgba(47,111,237,.10)'; lctx.beginPath(); cur.lp.forEach(function (q, k) { if (k) lctx.lineTo(q[0], q[1]); else lctx.moveTo(q[0], q[1]); });
         lctx.closePath(); lctx.fill(); lctx.stroke();
       } else if (cur && cur.mode === 'marquee') {
-        lctx.fillStyle = 'rgba(47,111,237,.10)';
-        lctx.fillRect(Math.min(cur.x0, cur.x1), Math.min(cur.y0, cur.y1), Math.abs(cur.x1 - cur.x0), Math.abs(cur.y1 - cur.y0));
-        lctx.strokeRect(Math.min(cur.x0, cur.x1), Math.min(cur.y0, cur.y1), Math.abs(cur.x1 - cur.x0), Math.abs(cur.y1 - cur.y0));
+        var cross = cur.x1 < cur.x0, mx = Math.min(cur.x0, cur.x1), my = Math.min(cur.y0, cur.y1), mw = Math.abs(cur.x1 - cur.x0), mh = Math.abs(cur.y1 - cur.y0);
+        lctx.fillStyle = cross ? 'rgba(47,158,68,.16)' : 'rgba(47,111,237,.14)'; lctx.strokeStyle = cross ? '#2f9e44' : '#2f6fed';
+        lctx.lineWidth = 1.5 / view.s; lctx.setLineDash(cross ? [6 / view.s, 4 / view.s] : []);
+        lctx.fillRect(mx, my, mw, mh); lctx.strokeRect(mx, my, mw, mh);
       }
       lctx.restore();
     }
@@ -1511,6 +1516,22 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     P().objs = before.map(function (o) { if (!ids[o.id]) return o; var q = k < 0.999 ? scaleObj(o, ux, uy, k) : o; return moveObj(q, dx, dy); });
     commit(before); sched(true);
   }
+  /* does the stroke's actual line touch the rectangle? (right-to-left marquee) */
+  function strokeHitsRect(o, x0, y0, x1, y1) {
+    var pts = o.pts, i, p, q, r = (o.w || 2) / 2;
+    x0 -= r; y0 -= r; x1 += r; y1 += r;
+    for (i = 0; i < pts.length; i++) { p = pts[i]; if (p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1) return true; }
+    for (i = 1; i < pts.length; i++) {
+      p = pts[i - 1]; q = pts[i];
+      var dx = q[0] - p[0], dy = q[1] - p[1], t0 = 0, t1 = 1, ps = [-dx, dx, -dy, dy], qs = [p[0] - x0, x1 - p[0], p[1] - y0, y1 - p[1]], ok = true, k;
+      for (k = 0; k < 4; k++) {
+        if (ps[k] === 0) { if (qs[k] < 0) { ok = false; break; } }
+        else { var t = qs[k] / ps[k]; if (ps[k] < 0) { if (t > t1) { ok = false; break; } if (t > t0) t0 = t; } else { if (t < t0) { ok = false; break; } if (t < t1) t1 = t; } }
+      }
+      if (ok) return true;
+    }
+    return pts.length === 1 ? false : false;
+  }
   function tidyTable(t) {
     var x0 = Math.min(t.x1, t.x2), x1 = Math.max(t.x1, t.x2), y0 = Math.min(t.y1, t.y2), y1 = Math.max(t.y1, t.y2), cw = (x1 - x0) / t.cols, ch = (y1 - y0) / t.rows, groups = {};
     P().objs.forEach(function (o) {
@@ -1619,7 +1640,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 22 版';
+  var APP_VER = '第 23 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -1859,7 +1880,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
           cur.selB = unionBounds(selNow);
           cur.others = pg.objs.filter(function (q) { return A.sel.indexOf(q.id) < 0 && !(T(q) === 'shape' && (q.kind === 'conn')); }).map(bounds).filter(function (b) { return b[2] > b[0] || b[3] > b[1]; });
         } else {
-          A.sel = []; cur.mode = 'marquee'; cur.x0 = cur.x1 = w.x; cur.y0 = cur.y1 = w.y; cur.lp = SET.selMode === 'lasso' ? [[w.x, w.y]] : null; syncUI();
+          cur.mode = 'marquee'; cur.x0 = cur.x1 = w.x; cur.y0 = cur.y1 = w.y; cur.lp = SET.selMode === 'lasso' ? [[w.x, w.y]] : null; syncUI();
         }
       }
     } else { cur = null; return; }
@@ -2013,12 +2034,19 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       if (c.moved) commit(c.before);
       sched(true);
     } else if (c.mode === 'marquee') {
-      var x0 = Math.min(c.x0, c.x1), x1 = Math.max(c.x0, c.x1), y0 = Math.min(c.y0, c.y1), y1 = Math.max(c.y0, c.y1);
+      var x0 = Math.min(c.x0, c.x1), x1 = Math.max(c.x0, c.x1), y0 = Math.min(c.y0, c.y1), y1 = Math.max(c.y0, c.y1), picked = null;
       if (c.lp && c.lp.length >= 3) {
-        A.sel = pg.objs.filter(function (o) { return canTouch(o) && inLasso(o, c.lp); }).map(function (o) { return o.id; });
+        picked = pg.objs.filter(function (o) { return canTouch(o) && inLasso(o, c.lp); });
       } else if (!c.lp && x1 - x0 > 2 && y1 - y0 > 2) {
-        A.sel = pg.objs.filter(function (o) { if (!canTouch(o)) return false; var bb = bounds(o); return bb[2] >= x0 && bb[0] <= x1 && bb[3] >= y0 && bb[1] <= y1; }).map(function (o) { return o.id; });
+        var crossing = c.x1 < c.x0;
+        picked = pg.objs.filter(function (o) {
+          if (!canTouch(o)) return false; var bb = bounds(o);
+          if (crossing) return bb[2] >= x0 && bb[0] <= x1 && bb[3] >= y0 && bb[1] <= y1 && (T(o) !== 'stroke' || strokeHitsRect(o, x0, y0, x1, y1));
+          return bb[0] >= x0 && bb[2] <= x1 && bb[1] >= y0 && bb[3] <= y1;
+        });
       }
+      if (picked) { var have = {}; A.sel.forEach(function (id) { have[id] = 1; }); picked.forEach(function (o) { if (!have[o.id]) A.sel.push(o.id); }); }
+      else A.sel = [];   /* tap on empty paper: clear */
       sched(false);
     }
     syncUI();
