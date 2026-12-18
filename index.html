@@ -1753,16 +1753,21 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (pv.a !== undefined && nx.a !== undefined && SET.rotate !== false) {
       var da = nx.a - pv.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
       RG.acc += da;
-      if (!RG.on && Math.abs(RG.acc) > 8 * Math.PI / 180) { RG.on = true; setRot(ROT + RG.acc); }
-      else if (RG.on) setRot(ROT + da);
+      if (!RG.on && Math.abs(RG.acc) > 8 * Math.PI / 180) { RG.on = true; RG.raw = ROT + RG.acc; magRot(); }
+      else if (RG.on) { RG.raw += da; magRot(); }
     }
     view.s = ns; anchorView(wx, wy, nx.cx, nx.cy); schedView();
+  }
+  /* smart alignment: the canvas clings to every 90 degrees while the fingers are within 7 degrees of it */
+  function magRot() {
+    var q = Math.round(RG.raw / (Math.PI / 2)) * Math.PI / 2;
+    setRot(Math.abs(RG.raw - q) < 7 * Math.PI / 180 ? q : RG.raw);
   }
   function snapRot() {
     if (!RG.on) { RG = { acc: 0, on: false }; return; }
     RG = { acc: 0, on: false };
     var q = Math.round(ROT / (Math.PI / 2)) * Math.PI / 2;
-    if (Math.abs(ROT - q) < 4 * Math.PI / 180) {
+    if (Math.abs(ROT - q) < 7 * Math.PI / 180) {
       var er = edBox(), cx = er.left + er.width / 2, cy = er.top + er.height / 2, p = toLocal(cx, cy), wx = (p.x - view.x) / view.s, wy = (p.y - view.y) / view.s;
       setRot(q); anchorView(wx, wy, cx, cy); sched(true);
     }
@@ -1804,7 +1809,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 32 版';
+  var APP_VER = '第 33 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -1951,7 +1956,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     var t = e.pointerType;
     STAT.down[t] = (STAT.down[t] || 0) + 1;
     dlog('down   ' + t + '#' + e.pointerId + (e.width > 1 ? '  size ' + Math.round(e.width) + 'x' + Math.round(e.height) : ''));
-    if (A.tool === 'pan' || A.focus) {
+    if (A.tool === 'pan') {
       tpos.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now() });
       startGesture(e); return;
     }
@@ -2937,7 +2942,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   }
   function placeSelBar() {
     var bar = $('#selbar'); if (bar.hidden) return;
-    bar.style.visibility = (cur && cur.mode !== 'tnone') || A.focus ? 'hidden' : '';
+    bar.style.visibility = (cur && cur.mode !== 'tnone') ? 'hidden' : '';
     var ed = $('#editor').getBoundingClientRect(), bw = bar.offsetWidth, bh = bar.offsetHeight, left, top;
     if (A.sel.length && A.note) {
       var u = unionBounds(selObjs()); if (!u) return;
