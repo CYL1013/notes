@@ -465,7 +465,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     eraser: { size: 18, mode: 'stroke' },
     shape: { kind: 'line', color: INK, w: 3, dash: 'solid' },
     measure: { color: '#e03131', w: 2, unit: 'mm' },
-    table: { rows: 6, cols: 5 },
+    table: { rows: 3, cols: 3 },
     text: { color: INK, size: 24 },
     icon: { name: null, color: INK }
   };
@@ -1460,6 +1460,41 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     P().objs = before.map(function (o) { return o.id === id ? Object.assign({}, o, (function () { var r = {}; r[key] = Math.max(1, Math.min(20, (o[key] || 1) + d)); return r; })()) : o; });
     commit(before); sched(true);
   }
+  /* handwriting inside a table lands in that cell: tag on pen-up, fit after a short pause */
+  var cellTimer = 0;
+  function tblRect(t) { return [Math.min(t.x1, t.x2), Math.min(t.y1, t.y2), Math.max(t.x1, t.x2), Math.max(t.y1, t.y2)]; }
+  function cellOf(t, x, y) {
+    var r = tblRect(t); if (x < r[0] || x > r[2] || y < r[1] || y > r[3]) return null;
+    var cw = (r[2] - r[0]) / t.cols, ch = (r[3] - r[1]) / t.rows;
+    return { r: Math.min(t.rows - 1, Math.floor((y - r[1]) / ch)), c: Math.min(t.cols - 1, Math.floor((x - r[0]) / cw)), x0: r[0], y0: r[1], cw: cw, ch: ch };
+  }
+  function cellTag(st) {
+    if (SET.cellAuto === false || !st.pts || !st.pts.length) return;
+    var tbs = P().objs.filter(function (o) { return T(o) === 'shape' && o.kind === 'table' && !o.rot; }), i, cl;
+    for (i = tbs.length - 1; i >= 0; i--) { cl = cellOf(tbs[i], st.pts[0][0], st.pts[0][1]); if (cl) { st.cell = tbs[i].id + ':' + cl.r + ',' + cl.c; break; } }
+    if (!st.cell) return;
+    clearTimeout(cellTimer); var key = st.cell;
+    cellTimer = setTimeout(function () { cellFit(key); }, 1000);
+  }
+  function cellFit(key) {
+    if (!A.note) return;
+    if (cur) { cellTimer = setTimeout(function () { cellFit(key); }, 600); return; }
+    var id = key.split(':')[0], rc = key.split(':')[1].split(','), t = objById(id); if (!t) return;
+    var r = tblRect(t), cw = (r[2] - r[0]) / t.cols, ch = (r[3] - r[1]) / t.rows, x0 = r[0] + cw * +rc[1], y0 = r[1] + ch * +rc[0];
+    var grp = P().objs.filter(function (o) {
+      if (o.cell !== key) return false; var b = bounds(o), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+      return cx > x0 - cw * 0.5 && cx < x0 + cw * 1.5 && cy > y0 - ch * 0.5 && cy < y0 + ch * 1.5;
+    });
+    if (!grp.length) return;
+    var u = unionBounds(grp), uw = Math.max(1, u[2] - u[0]), uh = Math.max(1, u[3] - u[1]), pad = Math.min(cw, ch) * 0.1;
+    var k = Math.min(1, (cw - pad * 2) / uw, (ch - pad * 2) / uh), ux = (u[0] + u[2]) / 2, uy = (u[1] + u[3]) / 2;
+    var dx = x0 + cw / 2 - ux, dy = y0 + ch / 2 - uy;
+    if (k > 0.999 && Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+    var ids = {}; grp.forEach(function (o) { ids[o.id] = 1; });
+    var before = P().objs;
+    P().objs = before.map(function (o) { if (!ids[o.id]) return o; var q = k < 0.999 ? scaleObj(o, ux, uy, k) : o; return moveObj(q, dx, dy); });
+    commit(before); sched(true);
+  }
   function tidyTable(t) {
     var x0 = Math.min(t.x1, t.x2), x1 = Math.max(t.x1, t.x2), y0 = Math.min(t.y1, t.y2), y1 = Math.max(t.y1, t.y2), cw = (x1 - x0) / t.cols, ch = (y1 - y0) / t.rows, groups = {};
     P().objs.forEach(function (o) {
@@ -1568,7 +1603,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 19 版';
+  var APP_VER = '第 20 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -1928,6 +1963,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
         }
         var before = pg.objs; pg.objs = before.concat([c.st]); commit(before); STAT.committed++;
         applyBase(bctx); drawObj(bctx, c.st);
+        if (A.tool === 'pen') cellTag(c.st);
       }
       sched(false);
     } else if (c.mode === 'snap') {
@@ -1943,7 +1979,6 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       shUp(c);
     } else if (c.mode === 'shape') {
       var sh = c.sh, big = Math.hypot(sh.x2 - sh.x1, sh.y2 - sh.y1) * view.s > 6;
-      if (big && sh.kind === 'table' && !c.calib && !c.conn) sh = shFromDrag(sh);
       if (c.calib) { if (big) calibrate(sh); else { A.calib = false; syncUI(); toast('線太短'); } }
       else if (big) {
         if (c.conn) {
@@ -1954,7 +1989,6 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
         var b2 = pg.objs; pg.objs = b2.concat([sh]); commit(b2);
         if (sh.kind === 'conn') { OBJMAP = mapObjs(pg.objs); }
         afterUse(c.tool === 'measure' ? 'measure' : 'shape');
-        if (sh.type === 'sheet') { setTool('select'); shActivate(sh.id, 0, 0); }
       }
       sched(true);
     } else if (c.mode === 'text') {
@@ -2306,8 +2340,29 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       ci.addEventListener('input', function () { set(ci.value.toLowerCase()); syncUI(); });
       ci.addEventListener('change', repop);
       row.append(ci);
+      row.append(h('button', { type: 'button', class: 'sw', id: 'eyedrop', 'aria-label': '滴管：吸取畫面上的顏色', title: '滴管', html: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 5.6l-2.3-2.3a1.5 1.5 0 0 0-2.1 0l-3.1 3.1-1-1-1.4 1.4 1 1-7.4 7.4V17l-1 3 3-1h2.7l7.4-7.4 1 1 1.4-1.4-1-1 3.1-3.1a1.5 1.5 0 0 0 0-2.1zM8.6 16H8v-.6l7.4-7.4.6.6L8.6 16z"/></svg>', onclick: function () { eyedrop(function (hex) { set(hex); syncUI(); repop(); }); } }));
     }
     return row;
+  }
+  function eyedrop(done) {
+    if (window.EyeDropper) {
+      closePop();
+      new window.EyeDropper().open().then(function (r) { done(r.sRGBHex.toLowerCase()); }, function () {});
+      return;
+    }
+    closePop(); toast('點畫面上任何位置吸取顏色');
+    function onDown(e) {
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      document.removeEventListener('pointerdown', onDown, true);
+      var b = $('#base'), r = b.getBoundingClientRect();
+      var px = Math.round((e.clientX - r.left) * b.width / r.width), py = Math.round((e.clientY - r.top) * b.height / r.height);
+      try {
+        var d = b.getContext('2d').getImageData(clamp(px, 0, b.width - 1), clamp(py, 0, b.height - 1), 1, 1).data;
+        var hex = '#' + [d[0], d[1], d[2]].map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+        done(hex); toast('已吸取 ' + hex);
+      } catch (ex) { toast('無法吸色'); }
+    }
+    document.addEventListener('pointerdown', onDown, true);
   }
   function segRow(list, get, set) {
     var row = h('div', { class: 'seg' });
@@ -2409,6 +2464,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     function up() { if (mode) { mode = null; syncUI(); } }
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     paint(); out.push(cv, read);
+    out.push(h('button', { type: 'button', id: 'eyedrop', class: 'btn', 'aria-label': '滴管：吸取畫面上的顏色', html: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;vertical-align:-3px;fill:currentColor"><path d="M20.7 5.6l-2.3-2.3a1.5 1.5 0 0 0-2.1 0l-3.1 3.1-1-1-1.4 1.4 1 1-7.4 7.4V17l-1 3 3-1h2.7l7.4-7.4 1 1 1.4-1.4-1-1 3.1-3.1a1.5 1.5 0 0 0 0-2.1zM8.6 16H8v-.6l7.4-7.4.6.6L8.6 16z"/></svg> 滴管（吸取畫面顏色）', onclick: function () { eyedrop(function (hex) { setCurColor(hex); syncUI(); }); } }));
     return out;
   }
   function popContent(id) {
@@ -2441,7 +2497,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       out.push(lbl('圖形'), segRow(SHAPES, function () { return sc.kind; }, function (v) { sc.kind = v; }));
       out.push(lbl('粗細')); sizeBlock(sc, 'shape', 0.5, 20, pv).forEach(function (x) { out.push(x); }); out.push(pv);
       out.push(lbl('線條'), segRow(DASHES, function () { return sc.dash; }, function (v) { sc.dash = v; }));
-      if (sc.kind === 'table') { out.push(lbl('列數'), sliderRow(1, 40, 1, function () { return TS.table.rows; }, function (v) { TS.table.rows = v; })); out.push(lbl('欄數'), sliderRow(1, 26, 1, function () { return TS.table.cols; }, function (v) { TS.table.cols = v; })); }
+      if (sc.kind === 'table') { out.push(lbl('列數'), sliderRow(1, 12, 1, function () { return TS.table.rows; }, function (v) { TS.table.rows = v; })); out.push(lbl('欄數'), sliderRow(1, 12, 1, function () { return TS.table.cols; }, function (v) { TS.table.cols = v; })); }
       out.push(onceRow('shape'));
     } else if (id === 'measure') {
       var mc = TS.measure, mp = P();
@@ -2553,7 +2609,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       kids.push(sbBtn('palette', '樣式', function () { openPop('selstyle', tb); }), ab('trash', '刪除', delSel, 'danger'));
     } else {
       if (A.clip) kids.push(ab('paste', '貼上', pasteSel));
-      kids.push(ab('image', '貼上相片', function () { pasteAny(); }), ab('plus', '插入表格', shInsertDefault));
+      kids.push(ab('image', '貼上相片', function () { pasteAny(); }));
     }
     return kids;
   }
@@ -2815,7 +2871,6 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '紙張' }), row, h('div', { class: 'lbl', text: '範本' }), trow, h('div', { class: 'lbl', text: '格距' }), stepRow),
       h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '大小（新頁面沿用）' }), srow, orient, custom),
       h('div', { class: 'sec' }, h('div', { class: 'lbl', text: '筆跡轉文字（離線）' }), h('div', { class: 'row' },
-        h('button', { type: 'button', id: 'insTable', text: '插入表格（Excel）', onclick: function () { closePanel(); shInsertDefault(); } }),
         h('button', { type: 'button', id: 'ocrPage', text: '辨識本頁', onclick: function () { ocrFlow(P().objs, 'page'); } }),
         h('button', { type: 'button', id: 'ocrNote', text: '辨識整本並建立搜尋', onclick: function () { ocrIndexNote(); } })),
         h('div', { class: 'note', text: '選取工具圈選一段筆跡，再點「選取」→「轉文字」，可只辨識那一段。' }))
