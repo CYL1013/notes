@@ -1454,7 +1454,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 13 版';
+  var APP_VER = '第 14 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -1574,6 +1574,8 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     var m = SET.palm;
     return m === 'finger' || (m === 'auto' && !A.penSeen);
   }
+  /* 手掌判斷：這台 iPad 的手指回報 77～129，所以只有明顯更大的接觸才當手掌 */
+  function bigContact(e) { return e.width > 160 && e.height > 160; }
   function penActive() { return A.penSeen && now() - A.lastPen < 700; }
 
   /* hold the pen still: straighten / recognise a shape */
@@ -1612,7 +1614,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
         else { dlog('  ignored: another contact is writing'); ignoredNote('另一個接觸正在書寫'); return; }
       }
     } else if (t === 'touch') {
-      if (e.width > 40 && e.height > 40) { dlog('  ignored: large contact (palm)'); return; }
+      if (bigContact(e)) { dlog('  ignored: large contact (palm)'); return; }
       if (cur && cur.type === 'pen') {
         if (now() - cur.t > 1200) { dlog('  previous pen stroke never ended; closing it'); endCur(false); }
         else { dlog('  ignored: pen is writing'); return; }
@@ -1892,7 +1894,7 @@ canvas.prev { width: 100%; height: 44px; border-radius: 10px; border: 1px solid 
     if (SET.focusHold === false) { dlog('hold: disabled in settings'); return; }
     if (Object.keys(TDN).length > 1) { dlog('hold: not armed (more than one finger)'); return; }
     if (penActive()) { dlog('hold: not armed (pen nearby)'); return; }
-    if (e.width > 40 && e.height > 40) { dlog('hold: not armed (large contact)'); return; }
+    if (bigContact(e)) { dlog('hold: not armed (large contact)'); return; }
     HOLDF = { id: e.pointerId, x: e.clientX, y: e.clientY, t: setTimeout(fireFocus, 500) };
     dlog('hold: armed');
   });
