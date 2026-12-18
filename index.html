@@ -1117,7 +1117,8 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
 
   var base = $('#base'), live = $('#live'), sheet = $('#sheet');
   var bctx = base.getContext('2d'), lctx = live.getContext('2d');
-  var dpr = 1, W = 0, Hh = 0, raf = 0, baseDirty = false;
+  var dpr = 1, W = 0, Hh = 0, raf = 0, baseDirty = false, OV = 0;   /* OV: extra margin (CSS px) the base canvas is drawn beyond the visible area, so panning never shows blank edges */
+  function applyBase(ctx) { ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * (view.x + OV), dpr * (view.y + OV)); }
 
   var THEMES = [
     { id: 'default', name: '預設（跟隨系統）', bg: '#f3f4f6', surface: '#ffffff', glass: '#ffffff' },
@@ -1165,7 +1166,8 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   function schedView() {
     var k = view.s / RV.s;
     base.style.transformOrigin = '0 0';
-    base.style.transform = 'translate(' + (view.x - RV.x * k) + 'px,' + (view.y - RV.y * k) + 'px) scale(' + k + ')';
+    base.style.transform = 'translate(' + (view.x - RV.x * k + OV * (1 - k)) + 'px,' + (view.y - RV.y * k + OV * (1 - k)) + 'px) scale(' + k + ')';
+    if (OV && (Math.abs(view.x - RV.x) > OV * 0.55 || Math.abs(view.y - RV.y) > OV * 0.55 || k < 0.8 || k > 1.25)) baseDirty = true;
     clearTimeout(viewTimer); viewTimer = setTimeout(function () { sched(true); }, 140);
     sched(false);
   }
@@ -1174,17 +1176,18 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     base.style.transform = ''; RV = { x: view.x, y: view.y, s: view.s };
     if (!A.note) return;
     var pg = P();
+    sheet.style.background = pg.size ? ((SET.theme && SET.theme.id !== 'default' && SET.theme.bg) ? SET.theme.bg : CV.out) : CV.bg;
     OBJMAP = mapObjs(pg.objs); DIMSCALE = pg.scale || null;
     bctx.setTransform(1, 0, 0, 1, 0, 0);
     bctx.fillStyle = pg.size ? ((SET.theme && SET.theme.id !== 'default' && SET.theme.bg) ? SET.theme.bg : CV.out) : CV.bg; bctx.fillRect(0, 0, base.width, base.height);
-    applyView(bctx, view, dpr);
+    applyBase(bctx);
     if (pg.size) {
       bctx.save(); bctx.shadowColor = 'rgba(0,0,0,.28)'; bctx.shadowBlur = 18 * view.s; bctx.shadowOffsetY = 3 * view.s;
       bctx.fillStyle = CV.bg; bctx.fillRect(0, 0, pg.size.w, pg.size.h); bctx.restore();
       bctx.save(); clipPage(bctx, pg);
       paperCtx(pg); drawPaper(bctx, pg.paper || 'grid', 0, 0, pg.size.w, pg.size.h, view.s);
     } else {
-      paperCtx(pg); drawPaper(bctx, pg.paper || 'grid', -view.x / view.s, -view.y / view.s, (-view.x + W) / view.s, (-view.y + Hh) / view.s, view.s);
+      paperCtx(pg); drawPaper(bctx, pg.paper || 'grid', (-view.x - OV) / view.s, (-view.y - OV) / view.s, (-view.x + W + OV) / view.s, (-view.y + Hh + OV) / view.s, view.s);
     }
     drawBg(bctx, pg);
     var dl = drawList(pg);
@@ -1316,7 +1319,13 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (r.width < 2) return;
     dpr = window.devicePixelRatio || 1; W = r.width; Hh = r.height;
     var w = Math.max(1, Math.round(W * dpr)), hh = Math.max(1, Math.round(Hh * dpr));
-    if (base.width !== w || base.height !== hh) { base.width = live.width = w; base.height = live.height = hh; }
+    OV = Math.round(Math.min(W, Hh) * 0.3);
+    while (OV > 0 && (W + 2 * OV) * (Hh + 2 * OV) * dpr * dpr > 12e6) OV -= 16;
+    OV = Math.max(0, OV);
+    var bw = Math.max(1, Math.round((W + 2 * OV) * dpr)), bh = Math.max(1, Math.round((Hh + 2 * OV) * dpr));
+    if (live.width !== w || live.height !== hh) { live.width = w; live.height = hh; }
+    if (base.width !== bw || base.height !== bh) { base.width = bw; base.height = bh; }
+    base.style.left = -OV + 'px'; base.style.top = -OV + 'px'; base.style.width = (W + 2 * OV) + 'px'; base.style.height = (Hh + 2 * OV) + 'px';
     if (A.note) fitPage();
     sched(true);
   }
@@ -1547,7 +1556,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 17 版';
+  var APP_VER = '第 18 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -1902,7 +1911,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
           c.st.pts = polish(c.st.pts);
         }
         var before = pg.objs; pg.objs = before.concat([c.st]); commit(before); STAT.committed++;
-        applyView(bctx, view, dpr); drawObj(bctx, c.st);
+        applyBase(bctx); drawObj(bctx, c.st);
       }
       sched(false);
     } else if (c.mode === 'snap') {
@@ -2949,15 +2958,37 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (cur.length) chunks.push(mk(cur));
     return chunks;
   }
-  function ocrRender(L, med) {
-    var hh = Math.max(L.y1 - L.y0, 0.6 * med, 8), k = clamp(60 / hh, 0.25, 6), pad = 30;
-    var w = (L.x1 - L.x0) * k + pad * 2; if (w > 3600) { k *= 3600 / w; w = 3600; }
-    var c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil((L.y1 - L.y0) * k + pad * 2);
+  /* handwriting often drifts up or down along a line: estimate the slope and straighten the line before recognising */
+  function ocrSlope(L) {
+    var its = L.items; if (its.length < 4) return 0;
+    var n = 0, sx = 0, sy = 0, i;
+    its.forEach(function (q) { sx += (q.b[0] + q.b[2]) / 2; sy += (q.b[1] + q.b[3]) / 2; n++; });
+    var mx = sx / n, my = sy / n, sxy = 0, sxx = 0;
+    its.forEach(function (q) { var dx = (q.b[0] + q.b[2]) / 2 - mx, dy = (q.b[1] + q.b[3]) / 2 - my; sxy += dx * dy; sxx += dx * dx; });
+    if (sxx < 1) return 0;
+    var a = Math.atan(sxy / sxx); if (Math.abs(a) < 0.025) return 0;
+    return clamp(a, -0.21, 0.21);
+  }
+  function ocrRender(L, med, wr) {
+    var ang = ocrSlope(L), cs = Math.cos(ang), sn = Math.sin(ang), mx = (L.x0 + L.x1) / 2, my = (L.y0 + L.y1) / 2;
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    var strokes = L.items.map(function (it) {
+      var pts = it.s.pts.map(function (q) {
+        var dx = q[0] - mx, dy = q[1] - my, rx = dx * cs + dy * sn, ry = -dx * sn + dy * cs;
+        if (rx < x0) x0 = rx; if (rx > x1) x1 = rx; if (ry < y0) y0 = ry; if (ry > y1) y1 = ry; return [rx, ry];
+      });
+      return { pts: pts, w: it.s.w || 2 };
+    });
+    var hh = Math.max(y1 - y0, 0.6 * med, 8), k = clamp(60 / hh, 0.25, 6), pad = 28;
+    var w = (x1 - x0) * k + pad * 2; if (w > 3600) { k *= 3600 / w; w = 3600; }
+    var hgt = Math.max(Math.ceil((y1 - y0) * k + pad * 2), Math.ceil(0.6 * med * k + pad * 2));
+    var c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = hgt;
     var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
     x.strokeStyle = '#000'; x.fillStyle = '#000'; x.lineCap = 'round'; x.lineJoin = 'round';
-    L.items.forEach(function (it) {
-      var st = it.s, pts = st.pts.map(function (q) { return [(q[0] - L.x0) * k + pad, (q[1] - L.y0) * k + pad]; });
-      x.lineWidth = clamp((st.w || 2) * k, 3, 7);
+    var oy = (hgt - (y1 - y0) * k) / 2;
+    strokes.forEach(function (st) {
+      var pts = st.pts.map(function (q) { return [(q[0] - x0) * k + pad, (q[1] - y0) * k + oy]; });
+      x.lineWidth = Math.max(st.w * k * 0.5, (wr || 0.085) * 60);
       if (pts.length === 1) { x.beginPath(); x.arc(pts[0][0], pts[0][1], x.lineWidth / 2, 0, Math.PI * 2); x.fill(); return; }
       x.beginPath(); x.moveTo(pts[0][0], pts[0][1]);
       for (var i = 1; i < pts.length - 1; i++) x.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
@@ -2983,7 +3014,12 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       if (ov.hidden) { ocrIdle(); throw new Error('cancel'); }
       status((prefix || '') + '辨識第 ' + (i + 1) + ' / ' + lines.length + ' 行…');
       var hh = Math.max(lines[i].y1 - lines[i].y0, 0.6 * med, 8), parts = ocrSplit(lines[i], hh), tx = [], cf = [];
-      for (var k = 0; k < parts.length; k++) { var r = await ocrLineText(sess, ocrRender(parts[k], med)); if (r.text.trim()) { tx.push(r.text); cf.push(r.conf); } }
+      for (var k = 0; k < parts.length; k++) {
+        /* try the usual pen thickness first; if the model is unsure, also try thinner/thicker renderings and keep the most confident reading */
+        var r = await ocrLineText(sess, ocrRender(parts[k], med, 0.085));
+        if (r.conf < 90) for (var v = 0; v < 2; v++) { var r2 = await ocrLineText(sess, ocrRender(parts[k], med, v ? 0.125 : 0.055)); if (r2.conf > r.conf) r = r2; }
+        if (r.text.trim()) { tx.push(r.text); cf.push(r.conf); }
+      }
       var t1 = ocrClean(tx.join(' ')), c1 = cf.length ? cf.reduce(function (a, b) { return a + b; }, 0) / cf.length : 0;
       out.push({ text: t1, conf: c1, y0: lines[i].y0, y1: lines[i].y1, x0: lines[i].x0, x1: lines[i].x1 });
       if (t1) { csum += c1; cn++; }
