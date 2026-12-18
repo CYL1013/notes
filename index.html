@@ -145,8 +145,20 @@ details.grp > .gb { padding: 2px 14px 14px; display: flex; flex-direction: colum
 .cpick { display: flex; flex-wrap: wrap; gap: 10px; }
 .cp { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fs, 1)); }
 .cp input { width: 40px; height: 40px; min-height: 40px; padding: 2px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
-#toolbar { z-index: 2; }
-#editor[data-focus="1"] > :not(#sheet):not(#edTop):not(#rightPill):not(#focusHandle) { opacity: 0 !important; pointer-events: none !important; transition: opacity .2s; }
+#toolbar { display: none !important; }
+#wheel { position: absolute; left: 12px; top: 96px; z-index: 3; width: 210px; border-radius: 26px; padding: 6px 6px 10px; touch-action: none; user-select: none; -webkit-user-select: none; }
+#wGrip { display: flex; align-items: center; justify-content: center; gap: 8px; height: 24px; cursor: grab; touch-action: none; color: var(--muted); font-size: 12px; }
+#wGrip i { width: 34px; height: 5px; border-radius: 3px; background: currentColor; opacity: .45; }
+#wRing { position: relative; width: 198px; height: 198px; margin: 2px auto 0; border-radius: 50%; background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1px solid var(--glass-line); }
+#wTools .ibtn { position: absolute; width: 38px; height: 38px; min-width: 38px; min-height: 38px; border-radius: 50%; }
+#wTools .ibtn[aria-pressed="true"] { background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+#colorBtn { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; border: 1px solid var(--glass-line); background: var(--surface); display: grid; place-items: center; padding: 0; }
+#colorBtn .cdot { width: 46px; height: 46px; border-radius: 50%; background: var(--c, #222); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), 0 0 0 1px rgba(0,0,0,.2); display: block; }
+#wSw { display: flex; justify-content: center; gap: 4px; margin-top: 10px; padding: 0 4px; }
+#wSw button { width: 17px; height: 17px; min-width: 17px; min-height: 17px; padding: 0; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); background: var(--c); flex: none; }
+#wheel[data-c="1"] #wBody { display: none; }
+#wheel[data-c="1"] { width: 96px; padding-bottom: 6px; }
+#editor[data-focus="1"] > :not(#sheet):not(#edTop):not(#rightPill):not(#focusHandle):not(#wheel) { opacity: 0 !important; pointer-events: none !important; transition: opacity .2s; }
 #editor[data-focus="1"] #leftPill { opacity: 0 !important; pointer-events: none !important; }
 #editor[data-tb="float"] #toolbar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); }
 #sheet { transform-origin: 50% 50%; }
@@ -348,7 +360,8 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   <div id="sheet"><canvas id="base"></canvas><canvas id="live"></canvas></div>
   <div id="edTop">
     <div id="leftPill" class="pill glass"><button id="back" type="button" class="ibtn" aria-label="返回筆記庫"></button><button id="titleBtn" type="button" class="title" aria-label="重新命名"></button></div>
-    <div id="toolbar" class="pill glass"><span id="grip" role="img" aria-label="拖曳工具列"><i></i></span><div id="tg" role="group" aria-label="工具"></div><span class="sep"></span><button id="colorBtn" type="button" class="ibtn" aria-label="顏色"><span class="cdot"></span></button></div>
+    <div id="toolbar" class="pill glass"><span id="grip" role="img" aria-label="拖曳工具列"><i></i></span><div id="tg" role="group" aria-label="工具"></div></div>
+    <div id="wheel" class="glass" data-c="0"><div id="wGrip" role="button" aria-label="拖曳移動，點一下收合"><i></i><span id="wGripT">工具</span></div><div id="wBody"><div id="wRing"><div id="wTools"></div><button id="colorBtn" type="button" aria-label="顏色"><span class="cdot"></span></button></div><div id="wSw"></div></div></div>
   </div>
   <div id="rightPill" class="pill glass"><button id="undo" type="button" class="ibtn" aria-label="復原" disabled></button><button id="redo" type="button" class="ibtn" aria-label="重做" disabled></button><button id="edMore" type="button" class="ibtn" aria-label="更多"></button></div>
   <div id="focusHandle" aria-label="往下滑恢復工具列"><i></i></div>
@@ -476,6 +489,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     once: { eraser: true, shape: true, measure: true },
     page: { k: 'A4', w: 794, h: 1123 },
     tb: { mode: 'float', x: null, y: null, edge: 'top' },
+    wheel: { x: 12, y: 96, c: 0 },
     canvas: 'light',
     up: { url: '', method: 'PUT', user: '', pass: '', auth: '' },
     hintDismissed: false
@@ -1391,6 +1405,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     var rotated = Math.abs(ROT) > 1e-4, SS = Math.ceil(Math.hypot(ew, eh)), nw = rotated ? SS : ew, nh = rotated ? SS : eh;
     if (SHW && (nw !== SHW.w || nh !== SHW.h)) { view.x += (nw - SHW.w) / 2; view.y += (nh - SHW.h) / 2; }
     SHW = { w: nw, h: nh };
+    if (typeof applyWheel === 'function') applyWheel();
     sheet.style.cssText += ';left:' + (ew - nw) / 2 + 'px;top:' + (eh - nh) / 2 + 'px;width:' + nw + 'px;height:' + nh + 'px;right:auto;bottom:auto;transform:' + (rotated ? 'rotate(' + ROT + 'rad)' : 'none');
     dpr = window.devicePixelRatio || 1; W = nw; Hh = nh;
     var w = Math.max(1, Math.round(W * dpr)), hh = Math.max(1, Math.round(Hh * dpr));
@@ -1786,7 +1801,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 30 版';
+  var APP_VER = '第 31 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -2496,15 +2511,43 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     var tmp = ids[i]; ids[i] = ids[j]; ids[j] = tmp; SET.order = ids; saveSettings(); buildToolbar();
   }
   function buildToolbar() {
-    var gp = $('#tg'); gp.replaceChildren();
-    orderedTools().forEach(function (t) {
-      if (t[4] && SET.show[t[4]] === false) return;
+    var gp = $('#wTools'); gp.replaceChildren();
+    var list = orderedTools().filter(function (t) { return !(t[4] && SET.show[t[4]] === false); }), n = list.length || 1, R = 99, r = 74;
+    list.forEach(function (t, i) {
+      var ang = -Math.PI / 2 + i * 2 * Math.PI / n;
       var b = h('button', { type: 'button', class: 'ibtn', 'data-tool': t[3] === 'tool' ? t[0] : null, 'data-tg': t[3] !== 'tool' ? t[0] : null, 'aria-label': t[1], title: t[1], onclick: function () { onTool(t, b); } },
         h('span', { html: svg(t[2]), style: 'display:grid' }), null);
+      b.style.left = (R + r * Math.cos(ang) - 19) + 'px'; b.style.top = (R + r * Math.sin(ang) - 19) + 'px';
       gp.append(b);
     });
-    syncUI(); tgFade();
+    var sw = $('#wSw'); sw.replaceChildren();
+    PALETTE.forEach(function (c) { sw.append(h('button', { type: 'button', 'aria-label': c[0], style: '--c:' + (c[1] === INK && CV.dark ? '#eceee9' : c[1]), onclick: function () { setCurColor(c[1]); closePop(); } })); });
+    syncUI();
   }
+  /* floating tool wheel: drag the grip to move, tap it to fold */
+  function applyWheel() {
+    var w = $('#wheel'), ed = $('#editor'), W0 = SET.wheel || (SET.wheel = { x: 12, y: 96, c: 0 });
+    if (!ed.clientWidth) return;
+    w.dataset.c = W0.c ? '1' : '0';
+    var x = clamp(W0.x, 0, Math.max(0, ed.clientWidth - w.offsetWidth)), y = clamp(W0.y, 0, Math.max(0, ed.clientHeight - w.offsetHeight));
+    w.style.left = x + 'px'; w.style.top = y + 'px'; $('#wGripT').textContent = W0.c ? '工具 ▸' : '工具';
+  }
+  (function () {
+    var g0 = null;
+    document.addEventListener('DOMContentLoaded', function () {
+      var gr = $('#wGrip'); if (!gr) return;
+      gr.addEventListener('pointerdown', function (e) { var w = $('#wheel'); g0 = { x: e.clientX, y: e.clientY, l: w.offsetLeft, t: w.offsetTop, m: false }; gr.setPointerCapture(e.pointerId); e.preventDefault(); });
+      gr.addEventListener('pointermove', function (e) {
+        if (!g0) return; var dx = e.clientX - g0.x, dy = e.clientY - g0.y;
+        if (!g0.m && Math.hypot(dx, dy) < 6) return; g0.m = true;
+        SET.wheel.x = g0.l + dx; SET.wheel.y = g0.t + dy; applyWheel(); closePop();
+      });
+      function up() { if (!g0) return; var m = g0.m; g0 = null; if (!m) { SET.wheel.c = SET.wheel.c ? 0 : 1; closePop(); } applyWheel(); saveSettings(); }
+      gr.addEventListener('pointerup', up); gr.addEventListener('pointercancel', up);
+      window.addEventListener('resize', applyWheel);
+    });
+    setTimeout(function () { if ($('#wheel')) applyWheel(); }, 0);
+  })();
   function tgFade() {
     var gp = $('#tg'); if (!gp) return;
     var vert = SET.tb.mode === 'dock' && (SET.tb.edge === 'left' || SET.tb.edge === 'right');
@@ -2547,7 +2590,10 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     var ed = $('#editor').getBoundingClientRect(), ar = popAnchor ? popAnchor.getBoundingClientRect() : { left: ed.left + ed.width / 2, right: ed.left + ed.width / 2, bottom: ed.top + 60, top: ed.top + 20 };
     var pw = pop.offsetWidth, ph = pop.offsetHeight, left = (ar.left + ar.right) / 2 - ed.left - pw / 2, top = ar.bottom - ed.top + 10;
     var edge = SET.tb.mode === 'dock' && popAnchor && $('#toolbar').contains(popAnchor) ? SET.tb.edge : null;
-    if (edge === 'left') { left = ar.right - ed.left + 10; top = ar.top - ed.top; }
+    if (popAnchor && $('#wheel').contains(popAnchor)) {
+      var wr = $('#wheel').getBoundingClientRect();
+      left = (wr.right + 10 + pw <= ed.right - 8) ? wr.right - ed.left + 10 : wr.left - ed.left - pw - 10; top = wr.top - ed.top;
+    } else if (edge === 'left') { left = ar.right - ed.left + 10; top = ar.top - ed.top; }
     else if (edge === 'right') { left = ar.left - ed.left - pw - 10; top = ar.top - ed.top; }
     else if (edge === 'bottom') top = ar.top - ed.top - ph - 10;
     left = clamp(left, 8, Math.max(8, ed.width - pw - 8)); top = clamp(top, 8, Math.max(8, ed.height - ph - 8));
