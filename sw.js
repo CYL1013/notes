@@ -1,5 +1,5 @@
 /* 手寫筆記 service worker：App 本體快取後離線可開，有網路時在背景更新。 */
-const CACHE = 'handwriting-notes-v10';
+const CACHE = 'handwriting-notes-v11';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'pdf.min.js', 'pdf.worker.min.js'];
 
 self.addEventListener('install', (e) => {
@@ -30,7 +30,7 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
-  if (url.pathname.includes('/ocr/')) {
+  if (url.pathname.includes('/ocr2/')) {
     /* 辨識引擎檔案很大且不會變：有快取就直接用 */
     e.respondWith(caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(req, { ignoreSearch: true });

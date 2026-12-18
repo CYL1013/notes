@@ -1547,7 +1547,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 16 版';
+  var APP_VER = '第 17 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -2867,26 +2867,55 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
    * handwriting -> text (offline: Tesseract compiled to WebAssembly, files in ./ocr/)
    * strokes are grouped into lines, each line is rendered black-on-white and recognised on its own
    * ===================================================================== */
-  var OCR = { w: null, loading: null, timer: 0, onLog: null };
-  function ocrBase() { return new URL('ocr/', location.href).href; }
-  async function ocrWorker() {
+  var OCR = { sess: null, loading: null, dict: null, timer: 0, onLog: null, inName: 'x', outName: null };
+  function ocrBase() { return new URL('ocr2/', location.href).href; }
+  async function ocrFetchBuf(url, label) {
+    var r = await fetch(url); if (!r.ok) throw new Error('找不到辨識引擎檔案，第一次需要連網下載');
+    var total = +r.headers.get('content-length') || 0;
+    if (!r.body || !total || !OCR.onLog) return r.arrayBuffer();
+    var rd = r.body.getReader(), got = 0, parts = [];
+    for (;;) { var x = await rd.read(); if (x.done) break; parts.push(x.value); got += x.value.length; OCR.onLog(label + ' ' + Math.round(got / total * 100) + '%'); }
+    var all = new Uint8Array(got), o = 0; parts.forEach(function (q) { all.set(q, o); o += q.length; }); return all.buffer;
+  }
+  async function ocrEngine() {
     clearTimeout(OCR.timer);
-    if (OCR.w) return OCR.w;
+    if (OCR.sess) return OCR.sess;
     if (OCR.loading) return OCR.loading;
     OCR.loading = (async function () {
       var base = ocrBase();
-      if (!window.Tesseract) await new Promise(function (res, rej) {
-        var sc = document.createElement('script'); sc.src = base + 'tesseract.min.js'; sc.onload = res;
+      if (!window.ort) await new Promise(function (res, rej) {
+        var sc = document.createElement('script'); sc.src = base + 'ort.min.js'; sc.onload = res;
         sc.onerror = function () { rej(new Error('找不到辨識引擎檔案，第一次需要連網下載')); }; document.head.append(sc);
       });
-      var w = await window.Tesseract.createWorker('chi_tra+eng', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, workerBlobURL: false, cacheMethod: 'none', gzip: true,
-        logger: function (m) { if (OCR.onLog) OCR.onLog(m); } });
-      await w.setParameters({ tessedit_pageseg_mode: '7', preserve_interword_spaces: '1' });
-      OCR.w = w; return w;
+      window.ort.env.wasm.wasmPaths = base; window.ort.env.wasm.numThreads = 1; window.ort.env.wasm.proxy = false;
+      var dt = await (await fetch(base + 'ppocrv5_dict.txt')).text(), dl = dt.split('\n').map(function (q) { return q.replace(/\r$/, ''); });
+      /* the dictionary file already lines up with the model output (index 0 = CTC blank); the last, empty line is the space character */
+      if (dl.length && dl[dl.length - 1] === '') dl[dl.length - 1] = ' ';
+      OCR.dict = dl;
+      var buf = await ocrFetchBuf(base + 'PP-OCRv5_mobile_rec_infer.onnx', '載入辨識模型');
+      var sess = await window.ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+      OCR.inName = sess.inputNames[0]; OCR.outName = sess.outputNames[0]; OCR.sess = sess; return sess;
     })();
     try { return await OCR.loading; } finally { OCR.loading = null; }
   }
-  function ocrIdle() { clearTimeout(OCR.timer); OCR.timer = setTimeout(function () { if (OCR.w) { try { OCR.w.terminate(); } catch (_) {} OCR.w = null; } }, 120000); }
+  function ocrIdle() { clearTimeout(OCR.timer); OCR.timer = setTimeout(function () { OCR.sess = null; }, 180000); }
+  /* one line image (any size) -> { text, conf } */
+  async function ocrLineText(sess, cv) {
+    var H = 48, W = clamp(Math.round(H * cv.width / cv.height), 32, 1600);
+    var c2 = document.createElement('canvas'); c2.width = W; c2.height = H;
+    var x = c2.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, W, H);
+    var px = x.getImageData(0, 0, W, H).data, f = new Float32Array(3 * H * W), i, j;
+    for (i = 0; i < H * W; i++) { var v = (px[i * 4] / 255 - 0.5) / 0.5; f[i] = v; f[H * W + i] = v; f[2 * H * W + i] = v; }
+    var out = await sess.run({ [OCR.inName]: new window.ort.Tensor('float32', f, [1, 3, H, W]) }), t = out[OCR.outName], d = t.data, T_ = t.dims[1], C = t.dims[2];
+    var txt = '', prev = -1, cs = 0, cn = 0;
+    for (i = 0; i < T_; i++) {
+      var bi = 0, bv = -1, o = i * C;
+      for (j = 0; j < C; j++) if (d[o + j] > bv) { bv = d[o + j]; bi = j; }
+      if (bi !== 0 && bi !== prev) { txt += OCR.dict[bi] || ''; cs += bv; cn++; }
+      prev = bi;
+    }
+    return { text: txt, conf: cn ? cs / cn * 100 : 0 };
+  }
   function ocrStrokes(objs) { return objs.filter(function (o) { return T(o) === 'stroke' && o.tool !== 'hl' && o.pts && o.pts.length; }); }
   function ocrGroup(strokes) {
     var items = ocrStrokes(strokes).map(function (st) { var b = bounds(st); return { s: st, b: b, cy: (b[1] + b[3]) / 2 }; }), lines = [];
@@ -2902,6 +2931,23 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     });
     lines.sort(function (a, b) { return a.y0 - b.y0; });
     return lines;
+  }
+  function ocrSplit(L, hh) {
+    var maxW = 1400 / 48 * hh;
+    if (L.x1 - L.x0 <= maxW) return [L];
+    var its = L.items.slice().sort(function (p, q) { return p.b[0] - q.b[0]; }), chunks = [], cur = [], start = its[0].b[0], runMax = -1e9, bestJ = -1, bestGap = -1, i;
+    function mk(arr) { var c = { items: arr, x0: 1e9, x1: -1e9, y0: L.y0, y1: L.y1 }; arr.forEach(function (it) { c.x0 = Math.min(c.x0, it.b[0]); c.x1 = Math.max(c.x1, it.b[2]); }); return c; }
+    for (i = 0; i < its.length; i++) {
+      var it = its[i];
+      if (cur.length && it.b[2] - start > maxW) {
+        var cut = bestJ > 0 ? bestJ : cur.length; chunks.push(mk(cur.slice(0, cut))); cur = cur.slice(cut); bestJ = -1; bestGap = -1;
+        start = cur.length ? Math.min.apply(null, cur.map(function (q) { return q.b[0]; })) : it.b[0]; runMax = cur.length ? Math.max.apply(null, cur.map(function (q) { return q.b[2]; })) : -1e9;
+      }
+      if (cur.length && it.b[0] - start > 0.4 * maxW) { var gp = it.b[0] - runMax; if (gp > bestGap) { bestGap = gp; bestJ = cur.length; } }
+      cur.push(it); runMax = Math.max(runMax, it.b[2]);
+    }
+    if (cur.length) chunks.push(mk(cur));
+    return chunks;
   }
   function ocrRender(L, med) {
     var hh = Math.max(L.y1 - L.y0, 0.6 * med, 8), k = clamp(60 / hh, 0.25, 6), pad = 30;
@@ -2930,16 +2976,19 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     var lines = ocrGroup(strokes); if (!lines.length) return { text: '', conf: 0, lines: [], med: 0 };
     var hs = lines.map(function (L) { return L.y1 - L.y0; }).sort(function (a, b) { return a - b; }), med = hs[Math.floor(hs.length / 2)];
     status((prefix || '') + '載入辨識引擎…（第一次較久）');
-    OCR.onLog = function (m) { if (m && m.status && /load|init/i.test(m.status) && typeof m.progress === 'number') status((prefix || '') + '載入辨識引擎 ' + Math.round(m.progress * 100) + '%'); };
-    var w = await ocrWorker(), out = [], csum = 0, cn = 0;
+    OCR.onLog = function (m) { if (typeof m === 'string') status((prefix || '') + m); };
+    var sess = await ocrEngine(), out = [], csum = 0, cn = 0;
+    OCR.onLog = null;
     for (var i = 0; i < lines.length; i++) {
       if (ov.hidden) { ocrIdle(); throw new Error('cancel'); }
       status((prefix || '') + '辨識第 ' + (i + 1) + ' / ' + lines.length + ' 行…');
-      var r = await w.recognize(ocrRender(lines[i], med)), tx = ocrClean(r.data.text);
-      out.push({ text: tx, conf: r.data.confidence, y0: lines[i].y0, y1: lines[i].y1, x0: lines[i].x0, x1: lines[i].x1 });
-      if (tx) { csum += r.data.confidence; cn++; }
+      var hh = Math.max(lines[i].y1 - lines[i].y0, 0.6 * med, 8), parts = ocrSplit(lines[i], hh), tx = [], cf = [];
+      for (var k = 0; k < parts.length; k++) { var r = await ocrLineText(sess, ocrRender(parts[k], med)); if (r.text.trim()) { tx.push(r.text); cf.push(r.conf); } }
+      var t1 = ocrClean(tx.join(' ')), c1 = cf.length ? cf.reduce(function (a, b) { return a + b; }, 0) / cf.length : 0;
+      out.push({ text: t1, conf: c1, y0: lines[i].y0, y1: lines[i].y1, x0: lines[i].x0, x1: lines[i].x1 });
+      if (t1) { csum += c1; cn++; }
     }
-    OCR.onLog = null; ocrIdle();
+    ocrIdle();
     return { text: out.map(function (l) { return l.text; }).filter(Boolean).join('\n'), conf: cn ? csum / cn : 0, lines: out, med: med };
   }
   function copyText(t) {
@@ -3348,10 +3397,10 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
         h('div', { class: 'row' }, h('button', { type: 'button', onclick: function () { SET.font = 'sys'; SET.fontScale = 1; saveSettings(); applyFont(); openSettings(); }, text: '恢復預設' }))
       ]),
       grp('ocr', '筆跡轉文字', false, [
-        h('div', { class: 'note', text: '完全在這台裝置上辨識（繁體中文＋英文），不會上傳。第一次使用要下載約 6 MB 的辨識引擎，之後離線也能用。工整、較大的字準確度最好。' }),
+        h('div', { class: 'note', text: '完全在這台裝置上辨識（繁體中文＋英文），不會上傳。第一次使用要下載約 27 MB 的辨識引擎（PaddleOCR PP-OCRv5），之後離線也能用。工整、較大的字準確度最好。' }),
         h('div', { class: 'row' }, h('button', { type: 'button', id: 'ocrWarm', onclick: async function (e) {
           var b0 = e.currentTarget; b0.disabled = true; b0.textContent = '下載中…';
-          try { await ocrWorker(); ocrIdle(); b0.textContent = '已下載，可離線使用'; } catch (er) { b0.textContent = '下載失敗，請連網後再試'; b0.disabled = false; }
+          try { OCR.onLog = function (m) { b0.textContent = m; }; await ocrEngine(); OCR.onLog = null; ocrIdle(); b0.textContent = '已下載，可離線使用'; } catch (er) { b0.textContent = '下載失敗，請連網後再試'; b0.disabled = false; }
         }, text: '先下載辨識引擎' }))
       ]),
       grp('tools', '工具列', false, [
@@ -3751,7 +3800,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       });
       setInterval(function () { if (window.__pendingReload && !A.note) location.reload(); }, 1500);
     }).catch(function () {});
-    window.__app = { A: A, TS: TS, RUL: RUL, P: function () { return A.note && P(); }, exportNote: exportNote, enqueue: enqueue, flushQueue: flushQueue, getSET: function () { return SET; }, getView: function () { return view; }, recognize: recognize, importFiles: importFiles, CVname: function () { return CV.name; } };
+    window.__app = { OCR: OCR, ocrEngine: ocrEngine, ocrLineText: ocrLineText, ocrRender: ocrRender, ocrGroup: ocrGroup, A: A, TS: TS, RUL: RUL, P: function () { return A.note && P(); }, exportNote: exportNote, enqueue: enqueue, flushQueue: flushQueue, getSET: function () { return SET; }, getView: function () { return view; }, recognize: recognize, importFiles: importFiles, CVname: function () { return CV.name; } };
   }
   start();
 })();
