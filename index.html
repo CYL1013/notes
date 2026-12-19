@@ -856,7 +856,13 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (o.kind === 'tri') return [[(x0 + x1) / 2, y0], [x1, y1], [x0, y1]];
     return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   }
+  function lineAsStroke(o) {
+    var L = Math.hypot(o.x2 - o.x1, o.y2 - o.y1), n = Math.max(2, Math.ceil(L / 5)), pts = [], i;
+    for (i = 0; i <= n; i++) pts.push([o.x1 + (o.x2 - o.x1) * i / n, o.y1 + (o.y2 - o.y1) * i / n, o.pa || 0.5]);
+    return { tool: 'pen', kind: o.pk, color: o.color, w: o.w, dash: o.dash || 'solid', pr: o.pr !== false, tl: 0, al: o.al, ro: o.ro, pts: pts };
+  }
   function drawShape(ctx, o) {
+    if (o.pk && o.kind === 'line') { drawStroke(ctx, lineAsStroke(o)); return; }
     if (o.kind === 'conn') { var ce = connEnds(o); if (ce) drawShape(ctx, Object.assign({}, o, { kind: 'arrow', x1: ce[0], y1: ce[1], x2: ce[2], y2: ce[3] })); return; }
     if (o.kind === 'dim') { drawDim(ctx, o); return; }
     ctx.save();
@@ -1875,7 +1881,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   }
   function viewGesture(pv, nx) {
     var p = toLocal(pv.cx, pv.cy), wx = (p.x - view.x) / view.s, wy = (p.y - view.y) / view.s;
-    var ratio = (pv.d && nx.d) ? nx.d / pv.d : 1, ns = clamp(view.s * ratio, 0.25, 6);
+    var ratio = (pv.d && nx.d) ? nx.d / pv.d : 1, ns = clamp(view.s * ratio, 0.25, 20);
     if (pv.a !== undefined && nx.a !== undefined && SET.rotate !== false) {
       var da = nx.a - pv.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
       RG.acc += da;
@@ -1935,7 +1941,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 38 版';
+  var APP_VER = '第 39 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -2068,6 +2074,10 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     var st = cur.st, r = recognize(cur.raw && cur.raw.length > 2 ? cur.raw : st.pts);
     if (!r) return;
     cur.sh = Object.assign({ id: uid(), type: 'shape', color: st.color, w: st.w, dash: st.dash || 'solid', hl: st.tool === 'hl' }, r);
+    if (r.kind === 'line' && st.tool === 'pen') {
+      var pa = 0, pn = 0, q; for (q = 0; q < st.pts.length; q++) { pa += st.pts[q][2]; pn++; }
+      cur.sh.pk = st.kind; cur.sh.al = st.al == null ? 1 : st.al; cur.sh.ro = st.ro || 0; cur.sh.pa = pn ? pa / pn : 0.5; cur.sh.pr = !!st.pr;
+    } else if (st.al != null) cur.sh.al = st.al;
     cur.mode = 'snap'; cur.pred = []; dlog('hold: recognised ' + r.kind);
     sched(false);
   }
@@ -2302,7 +2312,8 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
           c.st.pts = polish(c.st.pts);
         }
         var before = pg.objs; pg.objs = before.concat([c.st]); commit(before); STAT.committed++;
-        applyBase(bctx); drawObj(bctx, c.st);
+        if (Math.abs(view.x - RV.x) < 1e-6 && Math.abs(view.y - RV.y) < 1e-6 && Math.abs(view.s - RV.s) < 1e-6 && !baseDirty) { applyBase(bctx); drawObj(bctx, c.st); }
+        else sched(true);   /* base bitmap is CSS-shifted (pan without repaint): repaint instead of drawing at the wrong place */
         if (A.tool === 'pen') cellTag(c.st);
       }
       sched(false);
@@ -2464,7 +2475,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     e.preventDefault();
     var lp = toLocal(e.clientX, e.clientY), px = lp.x, py = lp.y;
     if (e.ctrlKey) {
-      var ns = clamp(view.s * Math.exp(-e.deltaY * 0.01), 0.25, 6), wx = (px - view.x) / view.s, wy = (py - view.y) / view.s;
+      var ns = clamp(view.s * Math.exp(-e.deltaY * 0.01), 0.25, 20), wx = (px - view.x) / view.s, wy = (py - view.y) / view.s;
       view.s = ns; view.x = px - wx * ns; view.y = py - wy * ns;
     } else { var rv = rotVec(e.deltaX, e.deltaY); view.x -= rv[0]; view.y -= rv[1]; }
     schedView(); dirty(); $('#zoom').textContent = zoomTxt();
