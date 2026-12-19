@@ -1969,7 +1969,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 41 版';
+  var APP_VER = '第 42 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -2089,6 +2089,9 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     return m === 'finger' || (m === 'auto' && !A.penSeen);
   }
   /* 手掌判斷：這台 iPad 的手指回報 77～129，所以只有明顯更大的接觸才當手掌 */
+  /* a stylus that the browser reports as a "touch" has a much smaller contact patch than a finger (77-129): treat it as the pen */
+  var STY = 45, STYID = -1;
+  function stylusLike(e) { return e.pointerType === 'touch' && e.width > 1 && e.height > 1 && e.width <= STY && e.height <= STY; }
   function bigContact(e) { return e.width > 160 && e.height > 160; }
   function penActive() { return A.penSeen && now() - A.lastPen < 180; }   /* short palm-rejection grace after the pen lifts, so a finger can pan right away */
 
@@ -2118,6 +2121,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     var hadPop = !!popFor; closePop();
     if (hadPop && A.tool === 'icon') return;
     var t = e.pointerType;
+    if (stylusLike(e)) { t = 'pen'; STYID = e.pointerId; dlog('  small touch contact -> treated as pen'); }
     STAT.down[t] = (STAT.down[t] || 0) + 1;
     dlog('down   ' + t + '#' + e.pointerId + (e.width > 1 ? '  size ' + Math.round(e.width) + 'x' + Math.round(e.height) : ''));
     if (A.tool === 'pan') {
@@ -2162,7 +2166,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     var w = toWorld(e), tool = A.tool, pg = P(), tmpEr = false;
     if (e.pointerType === 'pen' && SET.penBtn !== false && (e.buttons & 2 || e.buttons & 32) && (tool === 'pen' || tool === 'hl')) { tool = 'eraser'; tmpEr = true; }
     if (e.pointerType === 'touch' && (tool === 'pen' || tool === 'hl')) statusNote('手指正在書寫。要用手指移動畫面：設定 → 書寫 → 手掌防誤觸 → 只用筆畫');
-    cur = { tool: tool, tmp: tmpEr, id: e.pointerId, type: e.pointerType, t: now(), t0: now(), travel: 0, px: e.clientX, py: e.clientY, sx: w.sx, sy: w.sy };
+    cur = { tool: tool, tmp: tmpEr, id: e.pointerId, type: (e.pointerId === STYID && e.pointerType === 'touch') ? 'pen' : e.pointerType, t: now(), t0: now(), travel: 0, px: e.clientX, py: e.clientY, sx: w.sx, sy: w.sy };
     try { live.setPointerCapture(e.pointerId); } catch (_) {}
     setInfo(e);
     if (RUL.on) {
@@ -2227,7 +2231,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   }
 
   live.addEventListener('pointermove', function (e) {
-    if (e.pointerType === 'pen') { A.penSeen = true; if (e.buttons || e.pressure > 0) A.lastPen = now(); }
+    if (e.pointerType === 'pen' || (cur && cur.id === e.pointerId && cur.type === 'pen')) { A.penSeen = true; if (e.buttons || e.pressure > 0 || e.pointerType === 'touch') A.lastPen = now(); }
     if (tpos.has(e.pointerId)) {
       var pv = tpos.get(e.pointerId); pv.x = e.clientX; pv.y = e.clientY;
       if (gesture) { e.preventDefault(); applyG(); setInfo(e); return; }
@@ -2402,7 +2406,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   live.addEventListener('lostpointercapture', function (e) { dlog('lostcapture ' + e.pointerType + '#' + e.pointerId); if (cur && e.pointerId === cur.id && cur.type !== 'pen') finish(e, false); });
   /* second, independent pinch path based on touch events: two fingers on the canvas always pan/zoom */
   var TP = null;
-  function directTouches(e) { return Array.from(e.touches).filter(function (t) { return t.touchType !== 'stylus'; }); }
+  function directTouches(e) { return Array.from(e.touches).filter(function (t) { return t.touchType !== 'stylus' && !(t.radiusX * 2 > 1 && t.radiusY * 2 > 1 && t.radiusX * 2 <= STY && t.radiusY * 2 <= STY); }); }
   function tpRead(ts) { return { cx: (ts[0].clientX + ts[1].clientX) / 2, cy: (ts[0].clientY + ts[1].clientY) / 2, d: Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY), a: Math.atan2(ts[1].clientY - ts[0].clientY, ts[1].clientX - ts[0].clientX) }; }
   live.addEventListener('touchstart', function (e) {
     if (!A.note) return;
