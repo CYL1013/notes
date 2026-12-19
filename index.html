@@ -171,6 +171,8 @@ details.grp > .gb { padding: 2px 14px 14px; display: flex; flex-direction: colum
 .kgrid .kb { min-height: 0; padding: 4px 4px 6px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: calc(12.5px * var(--fs, 1)); }
 .kgrid .kb canvas { width: 100%; height: auto; display: block; }
 .kgrid .kb[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
+#wEye { transition: opacity .25s ease, transform .12s ease, background .12s ease, box-shadow .12s ease; }
+#wheel[data-c="1"] #wEye { opacity: 0; pointer-events: none; transform: scale(.6); }
 #wheel[data-c="1"] #wBody { max-height: 0; opacity: 0; pointer-events: none; }
 #wheel[data-c="1"] { width: 96px; padding-bottom: 6px; }
 #editor[data-focus="1"] > :not(#sheet):not(#edTop):not(#rightPill):not(#focusHandle):not(#wheel):not(#pop):not(#selbar) { opacity: 0 !important; pointer-events: none !important; transition: opacity .28s ease, translate .32s cubic-bezier(.2,.8,.2,1); }
@@ -1888,7 +1890,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 36 版';
+  var APP_VER = '第 37 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -2627,8 +2629,9 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       e.preventDefault(); e.stopPropagation();
       if (ctl) { ctl.cancel(); return; }
       closePop(); btn.classList.add('held');
-      ctl = eyedrop(function (hx) { setCurColor(hx); syncUI(); }, e, function () { ctl = null; btn.classList.remove('held'); });
+      ctl = eyedrop(function (hx) { setCurColor(hx); syncUI(); }, function () { ctl = null; btn.classList.remove('held'); });
     });
+    btn.addEventListener('eyecancel', function () { if (ctl) ctl.cancel(); });
   })();
   /* floating tool wheel: drag the grip to move, tap it to fold */
   function applyWheel() {
@@ -2648,7 +2651,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
         if (!g0.m && Math.hypot(dx, dy) < 6) return; g0.m = true;
         SET.wheel.x = g0.l + dx; SET.wheel.y = g0.t + dy; applyWheel(); closePop();
       });
-      function up() { if (!g0) return; var m = g0.m; g0 = null; if (!m) { SET.wheel.c = SET.wheel.c ? 0 : 1; closePop(); } applyWheel(); saveSettings(); }
+      function up() { if (!g0) return; var m = g0.m; g0 = null; if (!m) { SET.wheel.c = SET.wheel.c ? 0 : 1; closePop(); if (SET.wheel.c) $('#wEye').dispatchEvent(new Event('eyecancel')); } applyWheel(); saveSettings(); }
       gr.addEventListener('pointerup', up); gr.addEventListener('pointercancel', up);
       window.addEventListener('resize', applyWheel);
     });
@@ -2725,14 +2728,10 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     return row;
   }
   function eyeSvg() { return '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M8.96 17.42 A6.6 6.6 0 0 1 13.97 20.31" stroke="#ff5a4f" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M14.43 21.11 A6.6 6.6 0 0 1 14.43 26.89" stroke="#ffb020" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M13.97 27.69 A6.6 6.6 0 0 1 8.96 30.58" stroke="#8bd34a" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M8.04 30.58 A6.6 6.6 0 0 1 3.03 27.69" stroke="#2ec4e6" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M2.57 26.89 A6.6 6.6 0 0 1 2.57 21.11" stroke="#5b6cf0" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M3.03 20.31 A6.6 6.6 0 0 1 8.04 17.42" stroke="#d04fc0" stroke-width="2.6" fill="none" stroke-linecap="round"/><g transform="translate(8.5 24) rotate(45)"><path d="M-1 -1.5 L-1.6 -16 L1.6 -16 L1 -1.5 L0 0.8 Z" fill="#cfd8e3" stroke="#2a3040" stroke-width="1.1" stroke-linejoin="round"/><rect x="-3.8" y="-19" width="7.6" height="3.2" rx="1" fill="#3a4157" stroke="#2a3040" stroke-width="1"/><path d="M-2.6 -19 C-3.6 -25 -2.4 -29.5 0 -29.5 C2.4 -29.5 3.6 -25 2.6 -19 Z" fill="#3a4157" stroke="#2a3040" stroke-width="1"/></g></svg>'; }
-  function eyedrop(done, start, onEnd) {
-    if (window.EyeDropper) {
-      closePop();
-      new window.EyeDropper().open().then(function (r) { done(r.sRGBHex.toLowerCase()); if (onEnd) onEnd(); }, function () { if (onEnd) onEnd(); });
-      return { cancel: function () {} };
-    }
-    closePop(); if (!start) toast('按住畫面並拖曳，提筆即吸取顏色');
-    var b = $('#base'), L = null, pid = null, t0 = now(), armed = false, ended = false;
+  /* eyedropper: tap the button to arm (loupe appears at screen centre), drag anywhere to move it, lift to pick; tap the button again to cancel */
+  function eyedrop(done, onEnd) {
+    closePop();
+    var b = $('#base'), L = null, pid = null, ended = false, px0 = 0, py0 = 0, lx = 0, ly = 0;
     function sample(e) {
       var lp = toLocal(e.clientX, e.clientY), px = Math.round((lp.x + OV) * dpr), py = Math.round((lp.y + OV) * dpr), bc = b.getContext('2d'), Z = 15, hz = 7, S = 150, cs = S / Z;
       px = clamp(px, 0, b.width - 1); py = clamp(py, 0, b.height - 1);
@@ -2754,39 +2753,37 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       L.dot.style.left = x - 7 + 'px'; L.dot.style.top = y - 7 + 'px';
       L.hex = hex;
     }
-    function clean() {
-      document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', cn, true);
-      if (L) { L.el.remove(); L.dot.remove(); L = null; }
-    }
-    function finish(ok) {
-      var hx = L && L.hex; clean(); document.removeEventListener('pointerdown', onDown, true);
-      if (ok && hx) { done(hx); toast('已取得 ' + hx.toUpperCase()); }
-      if (!ended) { ended = true; if (onEnd) onEnd(); }
-    }
-    function mv(e) { if (L && e.pointerId === pid) { e.preventDefault(); sample(e); } }
-    function up(e) {
-      if (e.pointerId !== pid) return;
-      e.preventDefault(); e.stopPropagation();
-      if (start && !armed && now() - t0 < 260 && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < 9) {
-        clean(); armed = true; toast('按住畫面並拖曳，提筆即吸取顏色'); document.addEventListener('pointerdown', onDown, true); return;
-      }
-      finish(true);
-    }
-    function cn(e) { if (e.pointerId === pid) finish(false); }
-    function onDown(e) {
-      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-      document.removeEventListener('pointerdown', onDown, true); pid = e.pointerId;
+    function mk() {
       var cv = h('canvas', { width: 150, height: 150 }), sw = h('i', { style: 'display:inline-block;flex:none;width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.75)' }),
         tx = h('b', { style: 'display:block;font-size:15px;letter-spacing:.5px;font-variant-numeric:tabular-nums' }), rgb = h('span', { style: 'display:block;font-size:11px;opacity:.7;font-variant-numeric:tabular-nums' });
       var card = h('div', { style: 'display:flex;gap:9px;align-items:center;padding:8px 12px;border-radius:14px;background:rgba(32,36,56,.94);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);align-self:flex-start;white-space:nowrap;width:max-content' }, sw, h('div', {}, tx, rgb), h('span', { html: eyeSvg(), style: 'display:grid;margin-left:6px;opacity:.9' }));
       var el = h('div', { style: 'position:fixed;z-index:9999;width:150px;pointer-events:none;display:flex;flex-direction:column;gap:8px' }, cv, card);
       cv.style.cssText = 'width:150px;height:150px;border-radius:50%;box-shadow:0 6px 22px rgba(0,0,0,.4)';
       var dot = h('i', { style: 'position:fixed;z-index:9998;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px #000;pointer-events:none' });
-      document.body.append(dot, el); L = { el: el, cv: cv, sw: sw, tx: tx, rgb: rgb, dot: dot, hex: null }; sample(e);
-      document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', cn, true);
+      document.body.append(dot, el); L = { el: el, cv: cv, sw: sw, tx: tx, rgb: rgb, dot: dot, hex: null };
     }
-    if (start) onDown(start); else document.addEventListener('pointerdown', onDown, true);
-    return { cancel: function () { document.removeEventListener('pointerdown', onDown, true); finish(false); } };
+    function show() { sample({ clientX: lx, clientY: ly }); }
+    function finish(ok) {
+      var hx = L && L.hex;
+      document.removeEventListener('pointerdown', dn, true); document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', cn, true);
+      if (L) { L.el.remove(); L.dot.remove(); L = null; }
+      if (ok && hx) { done(hx); toast('已取得 ' + hx.toUpperCase()); }
+      if (!ended) { ended = true; if (onEnd) onEnd(); }
+    }
+    function dn(e) {
+      if (e.target && e.target.closest && e.target.closest('#wEye')) return;
+      if (e.target && e.target.closest && e.target.closest('#wheel, #pop, #rightPill')) { finish(false); return; }
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      if (pid !== null) return;
+      pid = e.pointerId; px0 = e.clientX; py0 = e.clientY;
+    }
+    function mv(e) { if (pid === null || e.pointerId !== pid) return; e.preventDefault(); lx = clamp(lx + e.clientX - px0, 0, innerWidth); ly = clamp(ly + e.clientY - py0, 0, innerHeight); px0 = e.clientX; py0 = e.clientY; show(); }
+    function up(e) { if (e.pointerId !== pid) return; e.preventDefault(); e.stopPropagation(); finish(true); }
+    function cn(e) { if (e.pointerId === pid) pid = null; }
+    var er = $('#editor').getBoundingClientRect(); lx = er.left + er.width / 2; ly = er.top + er.height / 2;
+    mk(); show(); toast('拖曳移動滴管，提筆即取色；再按一次滴管取消');
+    document.addEventListener('pointerdown', dn, true); document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', cn, true);
+    return { cancel: function () { finish(false); } };
   }
   function kindGrid(get, set) {
     var g = h('div', { class: 'kgrid' });
@@ -2834,6 +2831,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (!/^#[0-9a-f]{6}$/i.test(c || '')) return;
     clearTimeout(recT);
     recT = setTimeout(function () {
+      if ((SET.recent || []).slice(0, 3).indexOf(c) >= 0) return;
       var r = (SET.recent || []).filter(function (x) { return x !== c; }); r.unshift(c); SET.recent = r.slice(0, 6); saveSettings(); buildSw();
     }, 600);
   }
