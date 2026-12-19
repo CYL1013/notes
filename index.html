@@ -1376,36 +1376,64 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     sched(false);
   }
   var BBC = new WeakMap();   /* stroke bounds cache (strokes are immutable) */
-  function redrawBase() {
+  var RB = null, OFFB = null;   /* RB: time-sliced repaint in progress (heavy scenes are drawn off-screen in slices so panning stays responsive) */
+  function redrawBase(sync) {
     baseDirty = false; clearTimeout(viewTimer); wantPdf();
-    base.style.transform = ''; RV = { x: view.x, y: view.y, s: view.s };
-    if (!A.note) return;
-    var pg = P();
-    sheet.style.background = pg.size ? ((SET.theme && SET.theme.id !== 'default' && SET.theme.bg) ? SET.theme.bg : CV.out) : CV.bg;
-    OBJMAP = mapObjs(pg.objs); DIMSCALE = pg.scale || null;
-    bctx.setTransform(1, 0, 0, 1, 0, 0);
-    bctx.fillStyle = pg.size ? ((SET.theme && SET.theme.id !== 'default' && SET.theme.bg) ? SET.theme.bg : CV.out) : CV.bg; bctx.fillRect(0, 0, base.width, base.height);
-    applyBase(bctx);
-    if (pg.size) {
-      bctx.fillStyle = CV.bg; bctx.fillRect(0, 0, pg.size.w, pg.size.h);
-      bctx.save(); bctx.strokeStyle = CV.dark ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.22)'; bctx.lineWidth = 1 / view.s; bctx.strokeRect(0, 0, pg.size.w, pg.size.h); bctx.restore();
-      bctx.save(); clipPage(bctx, pg);
-      paperCtx(pg); drawPaper(bctx, pg.paper || 'grid', 0, 0, pg.size.w, pg.size.h, view.s);
-    } else {
-      paperCtx(pg); drawPaper(bctx, pg.paper || 'grid', (-view.x - OV) / view.s, (-view.y - OV) / view.s, (-view.x + W + OV) / view.s, (-view.y + Hh + OV) / view.s, view.s);
-    }
-    drawBg(bctx, pg);
-    var dl = drawList(pg), vx0 = (-view.x - OV) / view.s, vy0 = (-view.y - OV) / view.s, vx1 = (-view.x + W + OV) / view.s, vy1 = (-view.y + Hh + OV) / view.s;
-    for (var i = 0; i < dl.length; i++) {
+    if (RB) { RB.dead = true; RB = null; }
+    if (!A.note) { base.style.transform = ''; RV = { x: view.x, y: view.y, s: view.s }; return; }
+    var pg = P(), v0 = { x: view.x, y: view.y, s: view.s };
+    var dl = drawList(pg), vx0 = (-v0.x - OV) / v0.s, vy0 = (-v0.y - OV) / v0.s, vx1 = (-v0.x + W + OV) / v0.s, vy1 = (-v0.y + Hh + OV) / v0.s, vis = [], i;
+    for (i = 0; i < dl.length; i++) {
       var ob = dl[i];
       if (T(ob) === 'stroke') {
         var bb2 = BBC.get(ob); if (!bb2) { bb2 = bounds(ob); BBC.set(ob, bb2); }
         var pd = (ob.w || 4) * 3 + 24;
         if (bb2[2] + pd < vx0 || bb2[0] - pd > vx1 || bb2[3] + pd < vy0 || bb2[1] - pd > vy1) continue;   /* off-screen: skip */
       }
-      drawObj(bctx, ob);
+      vis.push(ob);
     }
-    if (pg.size) bctx.restore();
+    var heavy = !sync && vis.length > 40, ctx = bctx;
+    if (heavy) {
+      if (!OFFB) OFFB = document.createElement('canvas');
+      if (OFFB.width !== base.width || OFFB.height !== base.height) { OFFB.width = base.width; OFFB.height = base.height; }
+      ctx = OFFB.getContext('2d');
+    } else { base.style.transform = ''; RV = { x: v0.x, y: v0.y, s: v0.s }; }
+    var setT = function () { ctx.setTransform(dpr * v0.s, 0, 0, dpr * v0.s, dpr * (v0.x + OV), dpr * (v0.y + OV)); };
+    sheet.style.background = pg.size ? ((SET.theme && SET.theme.id !== 'default' && SET.theme.bg) ? SET.theme.bg : CV.out) : CV.bg;
+    OBJMAP = mapObjs(pg.objs); DIMSCALE = pg.scale || null;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = pg.size ? ((SET.theme && SET.theme.id !== 'default' && SET.theme.bg) ? SET.theme.bg : CV.out) : CV.bg; ctx.fillRect(0, 0, base.width, base.height);
+    setT();
+    if (pg.size) {
+      ctx.fillStyle = CV.bg; ctx.fillRect(0, 0, pg.size.w, pg.size.h);
+      ctx.save(); ctx.strokeStyle = CV.dark ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.22)'; ctx.lineWidth = 1 / v0.s; ctx.strokeRect(0, 0, pg.size.w, pg.size.h); ctx.restore();
+      ctx.save(); clipPage(ctx, pg);
+      paperCtx(pg); drawPaper(ctx, pg.paper || 'grid', 0, 0, pg.size.w, pg.size.h, v0.s);
+    } else {
+      paperCtx(pg); drawPaper(ctx, pg.paper || 'grid', (-v0.x - OV) / v0.s, (-v0.y - OV) / v0.s, (-v0.x + W + OV) / v0.s, (-v0.y + Hh + OV) / v0.s, v0.s);
+    }
+    drawBg(ctx, pg);
+    if (!heavy) {
+      for (i = 0; i < vis.length; i++) drawObj(ctx, vis[i]);
+      if (pg.size) ctx.restore();
+      return;
+    }
+    if (pg.size) ctx.restore();
+    var rb = RB = { dead: false, i: 0 };
+    var step = function () {
+      if (rb.dead) return;
+      var t0 = performance.now();
+      ctx.save(); setT(); if (pg.size) clipPage(ctx, pg);
+      while (rb.i < vis.length && performance.now() - t0 < 12) drawObj(ctx, vis[rb.i++]);
+      ctx.restore();
+      if (rb.i < vis.length) { setTimeout(step, 0); return; }
+      RB = null;
+      bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.globalAlpha = 1; bctx.globalCompositeOperation = 'source-over'; bctx.drawImage(OFFB, 0, 0);
+      RV = v0; base.style.transform = '';
+      if (Math.abs(view.x - v0.x) > 1e-6 || Math.abs(view.y - v0.y) > 1e-6 || Math.abs(view.s - v0.s) > 1e-6) schedView();
+      sched(false);
+    };
+    step();
   }
 
   /* ruler (screen space) */
@@ -1941,7 +1969,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 39 版';
+  var APP_VER = '第 40 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -2062,7 +2090,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   }
   /* 手掌判斷：這台 iPad 的手指回報 77～129，所以只有明顯更大的接觸才當手掌 */
   function bigContact(e) { return e.width > 160 && e.height > 160; }
-  function penActive() { return A.penSeen && now() - A.lastPen < 700; }
+  function penActive() { return A.penSeen && now() - A.lastPen < 180; }   /* short palm-rejection grace after the pen lifts, so a finger can pan right away */
 
   /* hold the pen still: straighten / recognise a shape */
   function armHold() {
@@ -2312,8 +2340,8 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
           c.st.pts = polish(c.st.pts);
         }
         var before = pg.objs; pg.objs = before.concat([c.st]); commit(before); STAT.committed++;
-        if (Math.abs(view.x - RV.x) < 1e-6 && Math.abs(view.y - RV.y) < 1e-6 && Math.abs(view.s - RV.s) < 1e-6 && !baseDirty) { applyBase(bctx); drawObj(bctx, c.st); }
-        else sched(true);   /* base bitmap is CSS-shifted (pan without repaint): repaint instead of drawing at the wrong place */
+        if (!baseDirty && !RB) { bctx.setTransform(dpr * RV.s, 0, 0, dpr * RV.s, dpr * (RV.x + OV), dpr * (RV.y + OV)); if (pg.size) { bctx.save(); clipPage(bctx, pg); drawObj(bctx, c.st); bctx.restore(); } else drawObj(bctx, c.st); }   /* draw in the base bitmap's own coordinates (RV), so a CSS-shifted base needs no repaint */
+        else sched(true);
         if (A.tool === 'pen') cellTag(c.st);
       }
       sched(false);
@@ -5732,7 +5760,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       });
       setInterval(function () { if (window.__pendingReload && !A.note) location.reload(); }, 1500);
     }).catch(function () {});
-    window.__app = { redrawBase: function () { redrawBase(); }, setView: function (x, y, s) { view.x = x; view.y = y; if (s) view.s = s; }, getRot: function () { return ROT; }, wrapAll: wrapAll, groupSel: groupSel, ungroupSel: ungroupSel, promptText: promptText, shExportXlsx: shExportXlsx, shImportXlsx: shImportXlsx, shPasteText: shPasteText, shFill: shFill, shSetSel: shSetSel, shMergeCells: shMergeCells, shActivate: shActivate, shEval: function (o, r, c) { return shText(o, r, c); }, newSheet: newSheet, shSetValue: shSetValue, shInsertDefault: shInsertDefault, shCsv: shCsv, colName: colName, OCR: OCR, ocrEngine: ocrEngine, ocrLineText: ocrLineText, ocrRender: ocrRender, ocrGroup: ocrGroup, A: A, TS: TS, RUL: RUL, P: function () { return A.note && P(); }, exportNote: exportNote, enqueue: enqueue, flushQueue: flushQueue, getSET: function () { return SET; }, getView: function () { return view; }, recognize: recognize, importFiles: importFiles, CVname: function () { return CV.name; } };
+    window.__app = { redrawBase: function () { redrawBase(true); }, redrawAsync: function () { redrawBase(false); }, rbBusy: function () { return !!RB; }, setView: function (x, y, s) { view.x = x; view.y = y; if (s) view.s = s; }, getRot: function () { return ROT; }, wrapAll: wrapAll, groupSel: groupSel, ungroupSel: ungroupSel, promptText: promptText, shExportXlsx: shExportXlsx, shImportXlsx: shImportXlsx, shPasteText: shPasteText, shFill: shFill, shSetSel: shSetSel, shMergeCells: shMergeCells, shActivate: shActivate, shEval: function (o, r, c) { return shText(o, r, c); }, newSheet: newSheet, shSetValue: shSetValue, shInsertDefault: shInsertDefault, shCsv: shCsv, colName: colName, OCR: OCR, ocrEngine: ocrEngine, ocrLineText: ocrLineText, ocrRender: ocrRender, ocrGroup: ocrGroup, A: A, TS: TS, RUL: RUL, P: function () { return A.note && P(); }, exportNote: exportNote, enqueue: enqueue, flushQueue: flushQueue, getSET: function () { return SET; }, getView: function () { return view; }, recognize: recognize, importFiles: importFiles, CVname: function () { return CV.name; } };
   }
   start();
 })();
