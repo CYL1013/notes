@@ -146,7 +146,7 @@ details.grp > .gb { padding: 2px 14px 14px; display: flex; flex-direction: colum
 .cp { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fs, 1)); }
 .cp input { width: 40px; height: 40px; min-height: 40px; padding: 2px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
 #toolbar { display: none !important; }
-#wheel { position: absolute; left: 12px; top: 96px; z-index: 3; width: 210px; border-radius: 26px; padding: 6px 6px 10px; touch-action: none; user-select: none; -webkit-user-select: none; }
+#wheel { position: absolute; left: 12px; top: 96px; z-index: 3; width: 236px; border-radius: 26px; padding: 6px 6px 10px; touch-action: none; user-select: none; -webkit-user-select: none; }
 #wGrip { display: flex; align-items: center; justify-content: center; gap: 8px; height: 24px; cursor: grab; touch-action: none; color: var(--muted); font-size: 12px; }
 #wGrip i { width: 34px; height: 5px; border-radius: 3px; background: currentColor; opacity: .45; }
 #wRing { position: relative; width: 198px; height: 198px; margin: 2px auto 0; border-radius: 50%; background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1px solid var(--glass-line); }
@@ -154,12 +154,15 @@ details.grp > .gb { padding: 2px 14px 14px; display: flex; flex-direction: colum
 #wTools .ibtn[aria-pressed="true"] { background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 #colorBtn { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; border: 1px solid var(--glass-line); background: var(--surface); display: grid; place-items: center; padding: 0; }
 #colorBtn .cdot { width: 46px; height: 46px; border-radius: 50%; background: var(--c, #222); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), 0 0 0 1px rgba(0,0,0,.2); display: block; }
-#wSw { display: flex; justify-content: center; gap: 4px; margin-top: 10px; padding: 0 4px; }
-#wSw button { width: 17px; height: 17px; min-width: 17px; min-height: 17px; padding: 0; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); background: var(--c); flex: none; }
+#wSw { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 10px; padding: 0 4px; }
+#wSw button { width: 22px; height: 22px; min-width: 22px; min-height: 22px; padding: 0; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); background: var(--c); flex: none; }
 #wBody { overflow: hidden; max-height: 280px; opacity: 1; transition: max-height .34s cubic-bezier(.2,.8,.2,1), opacity .22s ease; }
+#wSw button.big { width: 26px; height: 26px; min-width: 26px; min-height: 26px; border-width: 2px; }
+#wSw .wsep { width: 1px; align-self: stretch; margin: 3px 2px; background: var(--glass-line); flex: none; }
+#wEye { position: absolute; right: 8px; top: 2px; width: 34px; height: 34px; min-width: 34px; min-height: 34px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; z-index: 2; }
 #wheel[data-c="1"] #wBody { max-height: 0; opacity: 0; pointer-events: none; }
 #wheel[data-c="1"] { width: 96px; padding-bottom: 6px; }
-#editor[data-focus="1"] > :not(#sheet):not(#edTop):not(#rightPill):not(#focusHandle):not(#wheel) { opacity: 0 !important; pointer-events: none !important; transition: opacity .28s ease, translate .32s cubic-bezier(.2,.8,.2,1); }
+#editor[data-focus="1"] > :not(#sheet):not(#edTop):not(#rightPill):not(#focusHandle):not(#wheel):not(#pop):not(#selbar) { opacity: 0 !important; pointer-events: none !important; transition: opacity .28s ease, translate .32s cubic-bezier(.2,.8,.2,1); }
 #editor[data-focus="1"] #leftPill { opacity: 0 !important; pointer-events: none !important; translate: 0 -26px; }
 #editor[data-focus="1"] #pager { translate: 0 26px; }
 #leftPill, #pager, #wheel, #rightPill { transition: opacity .28s ease, translate .32s cubic-bezier(.2,.8,.2,1), width .3s ease; }
@@ -364,7 +367,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   <div id="edTop">
     <div id="leftPill" class="pill glass"><button id="back" type="button" class="ibtn" aria-label="返回筆記庫"></button><button id="titleBtn" type="button" class="title" aria-label="重新命名"></button></div>
     <div id="toolbar" class="pill glass"><span id="grip" role="img" aria-label="拖曳工具列"><i></i></span><div id="tg" role="group" aria-label="工具"></div></div>
-    <div id="wheel" class="glass" data-c="0"><div id="wGrip" role="button" aria-label="拖曳移動，點一下收合"><i></i><span id="wGripT">工具</span></div><div id="wBody"><div id="wRing"><div id="wTools"></div><button id="colorBtn" type="button" aria-label="顏色"><span class="cdot"></span></button></div><div id="wSw"></div></div></div>
+    <div id="wheel" class="glass" data-c="0"><button id="wEye" type="button" aria-label="滴管：吸取畫面上的顏色" title="滴管"></button><div id="wGrip" role="button" aria-label="拖曳移動，點一下收合"><i></i><span id="wGripT">工具</span></div><div id="wBody"><div id="wRing"><div id="wTools"></div><button id="colorBtn" type="button" aria-label="顏色"><span class="cdot"></span></button></div><div id="wSw"></div></div></div>
   </div>
   <div id="rightPill" class="pill glass"><button id="undo" type="button" class="ibtn" aria-label="復原" disabled></button><button id="redo" type="button" class="ibtn" aria-label="重做" disabled></button><button id="edMore" type="button" class="ibtn" aria-label="更多"></button></div>
   <div id="focusHandle" aria-label="往下滑恢復工具列"><i></i></div>
@@ -493,6 +496,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     page: { k: 'A4', w: 794, h: 1123 },
     tb: { mode: 'float', x: null, y: null, edge: 'top' },
     wheel: { x: 12, y: 96, c: 0 },
+    recent: [],
     canvas: 'light',
     up: { url: '', method: 'PUT', user: '', pass: '', auth: '' },
     hintDismissed: false
@@ -1809,7 +1813,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 34 版';
+  var APP_VER = '第 35 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -2529,10 +2533,20 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       b.style.left = (R + r * Math.cos(ang) - 19) + 'px'; b.style.top = (R + r * Math.sin(ang) - 19) + 'px';
       gp.append(b);
     });
-    var sw = $('#wSw'); sw.replaceChildren();
-    PALETTE.forEach(function (c) { sw.append(h('button', { type: 'button', 'aria-label': c[0], style: '--c:' + (c[1] === INK && CV.dark ? '#eceee9' : c[1]), onclick: function () { setCurColor(c[1]); closePop(); } })); });
+    buildSw();
     syncUI();
   }
+  function buildSw() {
+    var sw = $('#wSw'); if (!sw) return; sw.replaceChildren();
+    var rc = (SET.recent || []).slice(0, 3), defs = ['#e03131', '#1971c2', '#2f9e44'];
+    while (rc.length < 3) rc.push(defs[rc.length]);
+    function mk(c, nm, big) { return h('button', { type: 'button', 'aria-label': nm, class: big ? 'big' : '', style: '--c:' + (c === INK && CV.dark ? '#eceee9' : c), onclick: function () { setCurColor(c); closePop(); } }); }
+    rc.forEach(function (c, i) { sw.append(mk(c, '最近使用顏色 ' + (i + 1), true)); });
+    sw.append(h('span', { class: 'wsep' }));
+    [0, 1, 4, 5].forEach(function (i) { sw.append(mk(PALETTE[i][1], PALETTE[i][0], false)); });
+  }
+  $('#wEye').innerHTML = eyeSvg();
+  $('#wEye').onclick = function () { closePop(); eyedrop(function (hx) { setCurColor(hx); syncUI(); }); };
   /* floating tool wheel: drag the grip to move, tap it to fold */
   function applyWheel() {
     var w = $('#wheel'), ed = $('#editor'), W0 = SET.wheel || (SET.wheel = { x: 12, y: 96, c: 0 });
@@ -2614,20 +2628,20 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   function colorRow(pal, get, set, custom) {
     var row = h('div', { class: 'colors' });
     pal.forEach(function (x) {
-      var b = h('button', { type: 'button', class: 'sw', 'aria-label': x[0], 'aria-pressed': String(get() === x[1]), 'data-c': x[1], onclick: function () { set(x[1]); syncUI(); repop(); } }, h('i'));
+      var b = h('button', { type: 'button', class: 'sw', 'aria-label': x[0], 'aria-pressed': String(get() === x[1]), 'data-c': x[1], onclick: function () { set(x[1]); noteRecent(x[1]); syncUI(); repop(); } }, h('i'));
       b.firstChild.style.setProperty('--c', x[1] === INK && CV.dark ? '#eceee9' : x[1]);
       row.append(b);
     });
     if (custom) {
       var ci = h('input', { type: 'color', id: 'customColor', 'aria-label': '自訂顏色', value: /^#[0-9a-f]{6}$/.test(get()) ? get() : '#1b2420' });
       ci.style.cssText = 'width:34px;height:34px;min-height:34px;padding:2px;border-radius:50%;border:1px solid var(--line);background:var(--surface)';
-      ci.addEventListener('input', function () { set(ci.value.toLowerCase()); syncUI(); });
+      ci.addEventListener('input', function () { set(ci.value.toLowerCase()); noteRecent(ci.value.toLowerCase()); syncUI(); });
       ci.addEventListener('change', repop);
       row.append(ci);
-      row.append(h('button', { type: 'button', class: 'sw', id: 'eyedrop', 'aria-label': '滴管：吸取畫面上的顏色', title: '滴管', html: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 5.6l-2.3-2.3a1.5 1.5 0 0 0-2.1 0l-3.1 3.1-1-1-1.4 1.4 1 1-7.4 7.4V17l-1 3 3-1h2.7l7.4-7.4 1 1 1.4-1.4-1-1 3.1-3.1a1.5 1.5 0 0 0 0-2.1zM8.6 16H8v-.6l7.4-7.4.6.6L8.6 16z"/></svg>', onclick: function () { eyedrop(function (hex) { set(hex); syncUI(); repop(); }); } }));
     }
     return row;
   }
+  function eyeSvg() { return '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M8.96 17.42 A6.6 6.6 0 0 1 13.97 20.31" stroke="#ff5a4f" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M14.43 21.11 A6.6 6.6 0 0 1 14.43 26.89" stroke="#ffb020" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M13.97 27.69 A6.6 6.6 0 0 1 8.96 30.58" stroke="#8bd34a" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M8.04 30.58 A6.6 6.6 0 0 1 3.03 27.69" stroke="#2ec4e6" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M2.57 26.89 A6.6 6.6 0 0 1 2.57 21.11" stroke="#5b6cf0" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M3.03 20.31 A6.6 6.6 0 0 1 8.04 17.42" stroke="#d04fc0" stroke-width="2.6" fill="none" stroke-linecap="round"/><g transform="translate(8.5 24) rotate(45)"><path d="M-1 -1.5 L-1.6 -16 L1.6 -16 L1 -1.5 L0 0.8 Z" fill="#cfd8e3" stroke="#2a3040" stroke-width="1.1" stroke-linejoin="round"/><rect x="-3.8" y="-19" width="7.6" height="3.2" rx="1" fill="#3a4157" stroke="#2a3040" stroke-width="1"/><path d="M-2.6 -19 C-3.6 -25 -2.4 -29.5 0 -29.5 C2.4 -29.5 3.6 -25 2.6 -19 Z" fill="#3a4157" stroke="#2a3040" stroke-width="1"/></g></svg>'; }
   function eyedrop(done) {
     if (window.EyeDropper) {
       closePop();
@@ -2637,18 +2651,24 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     closePop(); toast('按住畫面並拖曳，提筆即吸取顏色');
     var b = $('#base'), L = null, pid = null;
     function sample(e) {
-      var lp = toLocal(e.clientX, e.clientY), px = Math.round((lp.x + OV) * dpr), py = Math.round((lp.y + OV) * dpr), bc = b.getContext('2d'), Z = 15, hz = 7;
+      var lp = toLocal(e.clientX, e.clientY), px = Math.round((lp.x + OV) * dpr), py = Math.round((lp.y + OV) * dpr), bc = b.getContext('2d'), Z = 15, hz = 7, S = 150, cs = S / Z;
       px = clamp(px, 0, b.width - 1); py = clamp(py, 0, b.height - 1);
       var d = bc.getImageData(px, py, 1, 1).data, hex = '#' + [d[0], d[1], d[2]].map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
-      var zc = L.cv.getContext('2d'); zc.imageSmoothingEnabled = false; zc.clearRect(0, 0, 132, 132);
-      zc.save(); zc.beginPath(); zc.arc(66, 66, 64, 0, Math.PI * 2); zc.clip(); zc.fillStyle = CV.bg; zc.fillRect(0, 0, 132, 132);
-      zc.drawImage(b, px - hz, py - hz, Z, Z, 0, 0, 132, 132); zc.restore();
-      var cs = 132 / Z; zc.lineWidth = 3; zc.strokeStyle = '#fff'; zc.strokeRect(hz * cs, hz * cs, cs, cs); zc.lineWidth = 1.2; zc.strokeStyle = '#000'; zc.strokeRect(hz * cs, hz * cs, cs, cs);
-      zc.lineWidth = 4; zc.strokeStyle = hex; zc.beginPath(); zc.arc(66, 66, 62, 0, Math.PI * 2); zc.stroke(); zc.lineWidth = 1.5; zc.strokeStyle = 'rgba(255,255,255,.9)'; zc.beginPath(); zc.arc(66, 66, 59.5, 0, Math.PI * 2); zc.stroke();
-      L.sw.style.background = hex; L.tx.textContent = hex.toUpperCase();
-      var x = e.clientX, y = e.clientY, top = y - 175 < 6 ? y + 60 : y - 175;
-      L.el.style.left = clamp(x - 66, 6, innerWidth - 138) + 'px'; L.el.style.top = top + 'px';
-      L.dot.style.left = x - 9 + 'px'; L.dot.style.top = y - 9 + 'px';
+      var zc = L.cv.getContext('2d'); zc.imageSmoothingEnabled = false; zc.clearRect(0, 0, S, S);
+      zc.save(); zc.beginPath(); zc.arc(S / 2, S / 2, S / 2 - 5, 0, Math.PI * 2); zc.clip(); zc.fillStyle = CV.bg; zc.fillRect(0, 0, S, S);
+      zc.drawImage(b, px - hz, py - hz, Z, Z, 0, 0, S, S);
+      zc.lineWidth = 1; zc.strokeStyle = 'rgba(30,40,70,.22)'; zc.beginPath();
+      for (var gi = 0; gi <= Z; gi++) { zc.moveTo(gi * cs + .5, 0); zc.lineTo(gi * cs + .5, S); zc.moveTo(0, gi * cs + .5); zc.lineTo(S, gi * cs + .5); }
+      zc.stroke(); zc.restore();
+      var m = S / 2; zc.lineWidth = 3; zc.strokeStyle = '#fff'; zc.beginPath(); zc.arc(m, m, 9, 0, Math.PI * 2); zc.stroke(); zc.lineWidth = 1.3; zc.strokeStyle = '#1a2033'; zc.beginPath(); zc.arc(m, m, 9, 0, Math.PI * 2); zc.stroke();
+      [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(function (v) { zc.beginPath(); zc.moveTo(m + v[0] * 9, m + v[1] * 9); zc.lineTo(m + v[0] * 16, m + v[1] * 16); zc.lineWidth = 3; zc.strokeStyle = '#fff'; zc.stroke(); zc.lineWidth = 1.3; zc.strokeStyle = '#1a2033'; zc.stroke(); });
+      zc.lineWidth = 9; zc.strokeStyle = '#2b3350'; zc.beginPath(); zc.arc(m, m, m - 4.5, 0, Math.PI * 2); zc.stroke();
+      zc.lineWidth = 1.5; zc.strokeStyle = 'rgba(255,255,255,.22)'; zc.beginPath(); zc.arc(m, m, m - 10, 0, Math.PI * 2); zc.stroke();
+      zc.lineWidth = 1; zc.strokeStyle = 'rgba(43,51,80,.35)'; zc.beginPath(); zc.arc(m, m, m - .5, 0, Math.PI * 2); zc.stroke();
+      L.sw.style.background = hex; L.tx.textContent = hex.toUpperCase(); L.rgb.textContent = 'RGB(' + d[0] + ', ' + d[1] + ', ' + d[2] + ')';
+      var x = e.clientX, y = e.clientY, top = y - 215 < 6 ? y + 60 : y - 215;
+      L.el.style.left = clamp(x - 75, 6, innerWidth - 216) + 'px'; L.el.style.top = top + 'px';
+      L.dot.style.left = x - 7 + 'px'; L.dot.style.top = y - 7 + 'px';
       L.hex = hex;
     }
     function end(ok) {
@@ -2662,11 +2682,13 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     function onDown(e) {
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
       document.removeEventListener('pointerdown', onDown, true); pid = e.pointerId;
-      var cv = h('canvas', { width: 132, height: 132 }), sw = h('i', { style: 'display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid rgba(255,255,255,.7)' }), tx = h('b', { style: 'font-variant-numeric:tabular-nums;letter-spacing:.5px' });
-      var el = h('div', { style: 'position:fixed;z-index:9999;width:132px;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:6px' }, cv, h('div', { style: 'display:flex;gap:6px;align-items:center;padding:4px 10px;border-radius:12px;background:rgba(20,22,26,.88);color:#fff;font-size:14px' }, sw, tx));
-      cv.style.cssText = 'width:132px;height:132px;border-radius:50%;box-shadow:0 4px 18px rgba(0,0,0,.4)';
-      var dot = h('i', { style: 'position:fixed;z-index:9998;width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px #000;pointer-events:none' });
-      document.body.append(dot, el); L = { el: el, cv: cv, sw: sw, tx: tx, dot: dot, hex: null }; sample(e);
+      var cv = h('canvas', { width: 150, height: 150 }), sw = h('i', { style: 'display:inline-block;flex:none;width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.75)' }),
+        tx = h('b', { style: 'display:block;font-size:15px;letter-spacing:.5px;font-variant-numeric:tabular-nums' }), rgb = h('span', { style: 'display:block;font-size:11px;opacity:.7;font-variant-numeric:tabular-nums' });
+      var card = h('div', { style: 'display:flex;gap:9px;align-items:center;padding:8px 12px;border-radius:14px;background:rgba(32,36,56,.94);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);align-self:flex-start;white-space:nowrap;width:max-content' }, sw, h('div', {}, tx, rgb), h('span', { html: eyeSvg(), style: 'display:grid;margin-left:6px;opacity:.9' }));
+      var el = h('div', { style: 'position:fixed;z-index:9999;width:150px;pointer-events:none;display:flex;flex-direction:column;gap:8px' }, cv, card);
+      cv.style.cssText = 'width:150px;height:150px;border-radius:50%;box-shadow:0 6px 22px rgba(0,0,0,.4)';
+      var dot = h('i', { style: 'position:fixed;z-index:9998;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px #000;pointer-events:none' });
+      document.body.append(dot, el); L = { el: el, cv: cv, sw: sw, tx: tx, rgb: rgb, dot: dot, hex: null }; sample(e);
       document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', cn, true);
     }
     document.addEventListener('pointerdown', onDown, true);
@@ -2699,7 +2721,16 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (A.tool === 'select' && A.sel.length) { var o = selObjs()[0]; if (o && o.color) return o.color; }
     return TS[colorKey()].color;
   }
+  var recT = null;
+  function noteRecent(c) {
+    if (!/^#[0-9a-f]{6}$/i.test(c || '')) return;
+    clearTimeout(recT);
+    recT = setTimeout(function () {
+      var r = (SET.recent || []).filter(function (x) { return x !== c; }); r.unshift(c); SET.recent = r.slice(0, 6); saveSettings(); buildSw();
+    }, 600);
+  }
   function setCurColor(v) {
+    noteRecent(v);
     if (A.tool === 'select' && A.sel.length) setSelStyle({ color: v }); else TS[colorKey()].color = v;
     syncColorBtn();
   }
@@ -2771,7 +2802,6 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     function up() { if (mode) { mode = null; syncUI(); } }
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     paint(); out.push(cv, read);
-    out.push(h('button', { type: 'button', id: 'eyedrop', class: 'btn', 'aria-label': '滴管：吸取畫面上的顏色', html: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;vertical-align:-3px;fill:currentColor"><path d="M20.7 5.6l-2.3-2.3a1.5 1.5 0 0 0-2.1 0l-3.1 3.1-1-1-1.4 1.4 1 1-7.4 7.4V17l-1 3 3-1h2.7l7.4-7.4 1 1 1.4-1.4-1-1 3.1-3.1a1.5 1.5 0 0 0 0-2.1zM8.6 16H8v-.6l7.4-7.4.6.6L8.6 16z"/></svg> 滴管（吸取畫面顏色）', onclick: function () { eyedrop(function (hex) { setCurColor(hex); syncUI(); }); } }));
     return out;
   }
   function popContent(id) {
