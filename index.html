@@ -154,12 +154,23 @@ details.grp > .gb { padding: 2px 14px 14px; display: flex; flex-direction: colum
 #wTools .ibtn[aria-pressed="true"] { background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 #colorBtn { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; border: 1px solid var(--glass-line); background: var(--surface); display: grid; place-items: center; padding: 0; }
 #colorBtn .cdot { width: 46px; height: 46px; border-radius: 50%; background: var(--c, #222); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), 0 0 0 1px rgba(0,0,0,.2); display: block; }
-#wSw { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 10px; padding: 0 4px; }
-#wSw button { width: 22px; height: 22px; min-width: 22px; min-height: 22px; padding: 0; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); background: var(--c); flex: none; }
+#wSw { display: flex; justify-content: center; align-items: center; gap: 3px; margin-top: 10px; padding: 0 4px; }
+#wSw button { width: 21px; height: 21px; min-width: 21px; min-height: 21px; padding: 0; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); background: var(--c); flex: none; }
 #wBody { overflow: hidden; max-height: 280px; opacity: 1; transition: max-height .34s cubic-bezier(.2,.8,.2,1), opacity .22s ease; }
 #wSw button.big { width: 26px; height: 26px; min-width: 26px; min-height: 26px; border-width: 2px; }
 #wSw .wsep { width: 1px; align-self: stretch; margin: 3px 2px; background: var(--glass-line); flex: none; }
 #wEye { position: absolute; right: 8px; top: 2px; width: 34px; height: 34px; min-width: 34px; min-height: 34px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; z-index: 2; }
+#wEye { touch-action: none; border-radius: 50%; transition: transform .12s ease, background .12s ease, box-shadow .12s ease; }
+#wEye.held { transform: scale(.84); background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 2px 6px rgba(0,0,0,.28), 0 0 0 2px var(--accent); }
+#wSw button.sel { box-shadow: 0 0 0 2px var(--accent); }
+.cgrid { display: grid; grid-template-columns: repeat(13, 1fr); gap: 2px; margin: 8px 0 4px; }
+.cgrid .cg { aspect-ratio: 1; min-width: 0; min-height: 0; width: 100%; padding: 0; border: 0; border-radius: 3px; background: var(--c); }
+.cgrid .cg:nth-child(13n+1) { margin-right: 4px; }
+.cgrid .cg[aria-pressed="true"] { outline: 2px solid #fff; box-shadow: 0 0 0 4px #1b2420; position: relative; z-index: 1; }
+.kgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.kgrid .kb { min-height: 0; padding: 4px 4px 6px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: calc(12.5px * var(--fs, 1)); }
+.kgrid .kb canvas { width: 100%; height: auto; display: block; }
+.kgrid .kb[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
 #wheel[data-c="1"] #wBody { max-height: 0; opacity: 0; pointer-events: none; }
 #wheel[data-c="1"] { width: 96px; padding-bottom: 6px; }
 #editor[data-focus="1"] > :not(#sheet):not(#edTop):not(#rightPill):not(#focusHandle):not(#wheel):not(#pop):not(#selbar) { opacity: 0 !important; pointer-events: none !important; transition: opacity .28s ease, translate .32s cubic-bezier(.2,.8,.2,1); }
@@ -474,7 +485,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   var INK = '#1b2420';
   var PALETTE = [['墨黑', INK], ['紅', '#e03131'], ['橘', '#f08c00'], ['黃', '#fab005'], ['綠', '#2f9e44'], ['藍', '#1971c2'], ['紫', '#7048e8'], ['粉紅', '#d6336c'], ['灰', '#868e96']];
   var HLPAL = [['黃', '#ffd43b'], ['綠', '#8ce99a'], ['粉', '#faa2c1'], ['藍', '#74c0fc'], ['橘', '#ffa94d'], ['紫', '#b197fc']];
-  var PENKINDS = [['ball', '原子筆'], ['fountain', '鋼筆'], ['speed', '速度筆'], ['brush', '毛筆'], ['calli', '書法筆'], ['marker', '麥克筆'], ['pencil', '鉛筆']];
+  var PENKINDS = [['ball', '原子筆'], ['fountain', '鋼筆'], ['speed', '速度筆'], ['brush', '毛筆'], ['calli', '書法筆'], ['marker', '麥克筆'], ['pencil', '鉛筆'], ['crayon', '蠟筆'], ['spray', '噴槍']];
   var DASHES = [['solid', '實線'], ['dash', '虛線'], ['dot', '點線']];
   var SHAPES = [['line', '直線'], ['arrow', '箭頭'], ['conn', '連接線'], ['table', '表格'], ['rect', '方框'], ['rrect', '圓角框'], ['ellipse', '橢圓'], ['diamond', '菱形'], ['tri', '三角形']];
   var CANVASES = {
@@ -497,6 +508,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     tb: { mode: 'float', x: null, y: null, edge: 'top' },
     wheel: { x: 12, y: 96, c: 0 },
     recent: [],
+    fav: ['#1b2420', '#e03131', '#2f9e44', '#1971c2', '#f08c00'], favSel: -1, cpage: 0,
     canvas: 'light',
     up: { url: '', method: 'PUT', user: '', pass: '', auth: '' },
     hintDismissed: false
@@ -681,13 +693,14 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   }
   function dashArr(d, w) { if (d === 'dash') return [w * 3 + 6, w * 2 + 5]; if (d === 'dot') return [0.1, w * 2 + 4]; return null; }
 
-  function tk(st, pt) { return (st.kind === 'marker' || st.kind === 'calli') ? 1 : 1 + (st.tl || 0) * (pt[3] || 0) * 2; }
+  function tk(st, pt) { return (st.kind === 'marker' || st.kind === 'calli' || st.kind === 'crayon' || st.kind === 'spray') ? 1 : 1 + (st.tl || 0) * (pt[3] || 0) * 2; }
   function widthAt(st, pr) {
+    if (st.kind === 'ball') return st.w * 0.8;
     if (st.kind === 'speed') return st.w * (0.3 + 1.4 * pr);
     if (st.kind === 'brush') return st.w * (0.25 + 1.6 * pr);
-    if (st.kind === 'marker' || st.kind === 'calli') return st.w;
+    if (st.kind === 'marker' || st.kind === 'calli' || st.kind === 'crayon' || st.kind === 'spray') return st.w;
     if (!st.pr) return st.w;
-    var k = SET.sens * (st.kind === 'fountain' ? 1 : st.kind === 'pencil' ? 0.7 : 0.35);
+    var k = SET.sens * (st.kind === 'fountain' ? 1.25 : st.kind === 'pencil' ? 0.7 : 0.35);
     return st.w * ((1 - k) + k * (0.35 + 1.3 * pr));
   }
   function smoothPath(ctx, p) {
@@ -697,24 +710,67 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     for (i = 1; i < p.length - 1; i++) ctx.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2);
     if (p.length > 1) ctx.lineTo(p[p.length - 1][0], p[p.length - 1][1]);
   }
+  /* ---- stroke rendering: pen kinds, opacity (al) and roughness / paper grain (ro) ---- */
+  var KIND_RO = { pencil: 0.42, crayon: 0.7 }, KIND_WM = { marker: 1.5, crayon: 1.9, spray: 1.5, pencil: 0.85 }, NOISE = null, SCRS = new WeakMap();
+  function noiseTile() {
+    if (NOISE) return NOISE;
+    var c = document.createElement('canvas'); c.width = c.height = 256;
+    var x = c.getContext('2d'), d = x.createImageData(256, 256), i, sd = 12345;
+    function rnd() { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; }
+    for (i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = 0; d.data[i + 3] = rnd() > 0.42 ? 255 * Math.pow(rnd(), 0.55) : 0; }
+    x.putImageData(d, 0, 0); NOISE = c; return c;
+  }
+  function scratchPass(ctx, st, ro, al, fn) {
+    var m = ctx.getTransform(), p = st.pts, i, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, pad = st.w * 2 + 8;
+    for (i = 0; i < p.length; i++) { if (p[i][0] < x0) x0 = p[i][0]; if (p[i][0] > x1) x1 = p[i][0]; if (p[i][1] < y0) y0 = p[i][1]; if (p[i][1] > y1) y1 = p[i][1]; }
+    x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+    var cs = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(function (q) { return [m.a * q[0] + m.c * q[1] + m.e, m.b * q[0] + m.d * q[1] + m.f]; });
+    var cv = ctx.canvas, bx = Math.max(0, Math.floor(Math.min(cs[0][0], cs[1][0], cs[2][0], cs[3][0]))), by = Math.max(0, Math.floor(Math.min(cs[0][1], cs[1][1], cs[2][1], cs[3][1])));
+    var bx2 = Math.min(cv.width, Math.ceil(Math.max(cs[0][0], cs[1][0], cs[2][0], cs[3][0]))), by2 = Math.min(cv.height, Math.ceil(Math.max(cs[0][1], cs[1][1], cs[2][1], cs[3][1])));
+    var bw = bx2 - bx, bh = by2 - by; if (bw <= 0 || bh <= 0) return;
+    var sc = SCRS.get(cv);
+    if (!sc) { sc = document.createElement('canvas'); SCRS.set(cv, sc); }
+    if (sc.width !== cv.width || sc.height !== cv.height) { sc.width = cv.width; sc.height = cv.height; }
+    var c2 = sc.getContext('2d');
+    c2.setTransform(1, 0, 0, 1, 0, 0); c2.globalCompositeOperation = 'source-over'; c2.globalAlpha = 1; c2.clearRect(bx, by, bw, bh);
+    c2.save(); c2.beginPath(); c2.rect(bx, by, bw, bh); c2.clip(); c2.setTransform(m);
+    fn(c2);
+    if (ro > 0.01) {
+      c2.globalCompositeOperation = 'destination-out'; c2.globalAlpha = Math.min(1, ro * 0.95);
+      var pat = c2.createPattern(noiseTile(), 'repeat');
+      if (pat.setTransform && window.DOMMatrix) pat.setTransform(new DOMMatrix().scale(0.55));
+      c2.fillStyle = pat; c2.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+    c2.restore();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha *= al; ctx.drawImage(sc, bx, by, bw, bh, bx, by, bw, bh); ctx.restore();
+  }
   function drawStroke(ctx, st) {
-    var p = st.pts, i;
-    if (!p.length) return;
+    if (!st.pts.length) return;
+    var al = st.al == null ? 1 : st.al, ro = Math.max(st.ro || 0, st.tool === 'hl' ? 0 : (KIND_RO[st.kind] || 0));
+    if (al >= 0.999 && ro <= 0.01) return strokeCore(ctx, st);
+    scratchPass(ctx, st, ro, al, function (c) { strokeCore(c, st); });
+  }
+  function strokeCore(ctx, st) {
+    var p = st.pts, i, kd = st.kind;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     var dash = st.dash && st.dash !== 'solid' ? dashArr(st.dash, st.w) : null, col = ink(st.color);
-    if (st.tool === 'hl' || dash || st.kind === 'pencil' || st.kind === 'marker') {
+    if (st.tool === 'hl' || dash || kd === 'pencil' || kd === 'marker' || kd === 'crayon' || kd === 'spray') {
       ctx.save(); ctx.strokeStyle = col;
       if (st.tool === 'hl') { ctx.globalAlpha = 0.35; ctx.lineWidth = st.w; }
       else {
         var avg = 0.5, avgT = 0; if (st.pr) { avg = 0; for (i = 0; i < p.length; i++) avg += p[i][2]; avg /= p.length; }
         for (i = 0; i < p.length; i++) avgT += (p[i][3] || 0); avgT /= p.length;
-        ctx.lineWidth = widthAt(st, avg) * (st.kind === 'marker' ? 1 : 1 + (st.tl || 0) * avgT * 2);
-        if (st.kind === 'pencil') ctx.globalAlpha = 0.6 - 0.28 * Math.min(1, (st.tl || 0) * avgT * 2);
-        if (st.kind === 'marker') { ctx.globalAlpha = 0.82; ctx.lineCap = 'square'; }
+        var fixedW = kd === 'marker' || kd === 'crayon' || kd === 'spray';
+        ctx.lineWidth = widthAt(st, avg) * (KIND_WM[kd] || 1) * (fixedW ? 1 : 1 + (st.tl || 0) * avgT * 2);
+        if (kd === 'pencil') ctx.globalAlpha = 0.78 - 0.3 * Math.min(1, (st.tl || 0) * avgT * 2);
+        else if (kd === 'marker') { ctx.globalAlpha = 0.6; ctx.lineCap = 'square'; ctx.lineJoin = 'bevel'; }
+        else if (kd === 'crayon') ctx.globalAlpha = 0.92;
+        else if (kd === 'spray') { ctx.globalAlpha = 0.5; ctx.lineWidth *= 0.55; ctx.shadowColor = col; ctx.shadowBlur = st.w * 2.4 * Math.abs(ctx.getTransform().a || 1); }
       }
       if (dash) ctx.setLineDash(dash);
       smoothPath(ctx, p); ctx.stroke();
-      if (st.kind === 'pencil' && st.tool !== 'hl') { ctx.lineWidth = ctx.lineWidth * 0.5; ctx.globalAlpha = 0.5; ctx.stroke(); }
+      if (kd === 'pencil' && st.tool !== 'hl') { ctx.lineWidth = ctx.lineWidth * 0.5; ctx.globalAlpha = 0.5; ctx.stroke(); }
+      if (kd === 'spray' && st.tool !== 'hl') { ctx.globalAlpha = 0.35; ctx.stroke(); }
       ctx.restore();
       return;
     }
@@ -729,14 +785,30 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       var ex = last ? p[i][0] : (p[i][0] + p[i + 1][0]) / 2;
       var ey = last ? p[i][1] : (p[i][1] + p[i + 1][1]) / 2;
       var lw = widthAt(st, p[i][2]) * tk(st, p[i]);
-      if (st.kind === 'calli') {
+      if (kd === 'calli') {
         var ca = Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]);
-        lw = st.w * (0.22 + 1.0 * Math.abs(Math.sin(ca - 0.785)));
+        lw = st.w * (0.12 + 1.15 * Math.abs(Math.sin(ca - 0.785)));
         lw = pl ? pl + (lw - pl) * 0.4 : lw; pl = lw;
-      } else if (st.kind === 'brush') lw *= Math.min(1, 0.3 + i * 0.14, 0.3 + (nn - 1 - i) * 0.14);
+      } else if (kd === 'brush') lw *= 1.25 * Math.min(1, 0.25 + i * 0.12, 0.25 + (nn - 1 - i) * 0.12);
+      else if (kd === 'fountain') lw *= Math.min(1, 0.5 + i * 0.22, 0.45 + (nn - 1 - i) * 0.2);
       ctx.lineWidth = lw;
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(p[i][0], p[i][1], ex, ey); ctx.stroke();
       sx = ex; sy = ey;
+    }
+    if (kd === 'brush') {
+      /* dry-brush bristles: thin offset lines that lift off where the stroke is fast / light */
+      [-0.34, 0.34, 0.05].forEach(function (f, bi) {
+        ctx.save(); ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(0.6, st.w * 0.2); ctx.beginPath();
+        var open = false, k;
+        for (k = 0; k < nn; k++) {
+          var a0 = p[Math.max(0, k - 1)], b0 = p[Math.min(nn - 1, k + 1)], dx = b0[0] - a0[0], dy = b0[1] - a0[1], dd = Math.hypot(dx, dy) || 1;
+          var wd = widthAt(st, p[k][2]) * Math.min(1, 0.3 + k * 0.14, 0.3 + (nn - 1 - k) * 0.14);
+          if (p[k][2] < 0.26 + 0.07 * bi) { open = false; continue; }
+          var bx = p[k][0] - dy / dd * wd * f, by = p[k][1] + dx / dd * wd * f;
+          if (!open) { ctx.moveTo(bx, by); open = true; } else ctx.lineTo(bx, by);
+        }
+        ctx.stroke(); ctx.restore();
+      });
     }
   }
 
@@ -885,6 +957,9 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     else drawObj0(ctx, o);
   }
   function drawObj0(ctx, o) {
+    if (o.al != null && o.al < 0.999 && T(o) !== 'stroke') { ctx.save(); ctx.globalAlpha *= o.al; drawObj1(ctx, o); ctx.restore(); } else drawObj1(ctx, o);
+  }
+  function drawObj1(ctx, o) {
     switch (T(o)) {
       case 'stroke': return drawStroke(ctx, o);
       case 'shape': return drawShape(ctx, o);
@@ -1795,7 +1870,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (cur.rl) { var pr = rulerProject(w.sx, w.sy); w = { x: (pr[0] - view.x) / view.s, y: (pr[1] - view.y) / view.s }; }
     var pts = cur.st.pts, last = pts[pts.length - 1], pr = pressureOf(e);
     var kd = cur.st.kind, tt = e.timeStamp || performance.now();
-    if (kd === 'speed' || (kd === 'brush' && e.pointerType !== 'pen')) {
+    if (kd === 'speed' || ((kd === 'brush' || kd === 'fountain') && e.pointerType !== 'pen')) {
       var tgt = 0.7;
       if (cur.lt !== undefined) { var vv = Math.hypot(e.clientX - cur.lcx, e.clientY - cur.lcy) / Math.max(tt - cur.lt, 1); tgt = Math.max(0.12, Math.min(1, 1.15 - vv * 0.6)); }
       pr = cur.pr0 === undefined ? tgt : cur.pr0 + (tgt - cur.pr0) * 0.2; cur.pr0 = pr;
@@ -1813,7 +1888,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 35 版';
+  var APP_VER = '第 36 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -2015,7 +2090,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (tool === 'pen' || tool === 'hl') {
       var cfg = TS[tool];
       cur.mode = 'draw';
-      cur.st = { id: uid(), type: 'stroke', tool: tool, kind: tool === 'pen' ? cfg.kind : 'hl', color: cfg.color, w: cfg.w, dash: cfg.dash || 'solid', pr: tool === 'pen' && (e.pointerType === 'pen' || cfg.kind === 'speed' || cfg.kind === 'brush'), pts: [], tl: e.pointerType === 'pen' ? (SET.tilt || 0) : 0 };
+      cur.st = { id: uid(), type: 'stroke', tool: tool, kind: tool === 'pen' ? cfg.kind : 'hl', color: cfg.color, w: cfg.w, dash: cfg.dash || 'solid', al: cfg.al == null ? 1 : cfg.al, ro: cfg.ro || 0, pr: tool === 'pen' && (e.pointerType === 'pen' || cfg.kind === 'speed' || cfg.kind === 'brush' || cfg.kind === 'fountain'), pts: [], tl: e.pointerType === 'pen' ? (SET.tilt || 0) : 0 };
       cur.pred = []; addPoint(e);
       if (!cur.rl) { cur.hx = e.clientX; cur.hy = e.clientY; armHold(); }
     } else if (tool === 'eraser') {
@@ -2023,7 +2098,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     } else if (tool === 'shape') {
       cur.mode = 'shape';
       var sc = TS.shape; cur.conn = sc.kind === 'conn';
-      cur.sh = { id: uid(), type: 'shape', kind: cur.conn ? 'arrow' : sc.kind, color: sc.color, w: sc.w, dash: sc.dash || 'solid', x1: w.x, y1: w.y, x2: w.x, y2: w.y };
+      cur.sh = { id: uid(), type: 'shape', kind: cur.conn ? 'arrow' : sc.kind, color: sc.color, w: sc.w, dash: sc.dash || 'solid', al: sc.al == null ? 1 : sc.al, x1: w.x, y1: w.y, x2: w.x, y2: w.y };
       if (sc.kind === 'table') { cur.sh.rows = TS.table.rows; cur.sh.cols = TS.table.cols; }
     } else if (tool === 'measure') {
       cur.mode = 'shape'; var mc = TS.measure; cur.calib = A.calib;
@@ -2538,15 +2613,23 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   }
   function buildSw() {
     var sw = $('#wSw'); if (!sw) return; sw.replaceChildren();
-    var rc = (SET.recent || []).slice(0, 3), defs = ['#e03131', '#1971c2', '#2f9e44'];
+    var rc = (SET.recent || []).slice(0, 3), defs = ['#e03131', '#1971c2', '#2f9e44'], cu = curColor();
     while (rc.length < 3) rc.push(defs[rc.length]);
-    function mk(c, nm, big) { return h('button', { type: 'button', 'aria-label': nm, class: big ? 'big' : '', style: '--c:' + (c === INK && CV.dark ? '#eceee9' : c), onclick: function () { setCurColor(c); closePop(); } }); }
-    rc.forEach(function (c, i) { sw.append(mk(c, '最近使用顏色 ' + (i + 1), true)); });
+    function mk(c, nm, big, onc, sel) { return h('button', { type: 'button', 'aria-label': nm, class: (big ? 'big ' : '') + (sel ? 'sel' : ''), style: '--c:' + (c === INK && CV.dark ? '#eceee9' : c), onclick: onc }); }
+    rc.forEach(function (c, i) { sw.append(mk(c, '最近使用顏色 ' + (i + 1), true, function () { SET.favSel = -1; setCurColor(c, true); closePop(); }, false)); });
     sw.append(h('span', { class: 'wsep' }));
-    [0, 1, 4, 5].forEach(function (i) { sw.append(mk(PALETTE[i][1], PALETTE[i][0], false)); });
+    favs().forEach(function (c, i) { sw.append(mk(c, '常用色 ' + (i + 1), false, function () { SET.favSel = i; saveSettings(); setCurColor(c, true); closePop(); }, SET.favSel === i && c === cu)); });
   }
   $('#wEye').innerHTML = eyeSvg();
-  $('#wEye').onclick = function () { closePop(); eyedrop(function (hx) { setCurColor(hx); syncUI(); }); };
+  (function () {
+    var btn = $('#wEye'), ctl = null;
+    btn.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (ctl) { ctl.cancel(); return; }
+      closePop(); btn.classList.add('held');
+      ctl = eyedrop(function (hx) { setCurColor(hx); syncUI(); }, e, function () { ctl = null; btn.classList.remove('held'); });
+    });
+  })();
   /* floating tool wheel: drag the grip to move, tap it to fold */
   function applyWheel() {
     var w = $('#wheel'), ed = $('#editor'), W0 = SET.wheel || (SET.wheel = { x: 12, y: 96, c: 0 });
@@ -2642,14 +2725,14 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     return row;
   }
   function eyeSvg() { return '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M8.96 17.42 A6.6 6.6 0 0 1 13.97 20.31" stroke="#ff5a4f" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M14.43 21.11 A6.6 6.6 0 0 1 14.43 26.89" stroke="#ffb020" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M13.97 27.69 A6.6 6.6 0 0 1 8.96 30.58" stroke="#8bd34a" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M8.04 30.58 A6.6 6.6 0 0 1 3.03 27.69" stroke="#2ec4e6" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M2.57 26.89 A6.6 6.6 0 0 1 2.57 21.11" stroke="#5b6cf0" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M3.03 20.31 A6.6 6.6 0 0 1 8.04 17.42" stroke="#d04fc0" stroke-width="2.6" fill="none" stroke-linecap="round"/><g transform="translate(8.5 24) rotate(45)"><path d="M-1 -1.5 L-1.6 -16 L1.6 -16 L1 -1.5 L0 0.8 Z" fill="#cfd8e3" stroke="#2a3040" stroke-width="1.1" stroke-linejoin="round"/><rect x="-3.8" y="-19" width="7.6" height="3.2" rx="1" fill="#3a4157" stroke="#2a3040" stroke-width="1"/><path d="M-2.6 -19 C-3.6 -25 -2.4 -29.5 0 -29.5 C2.4 -29.5 3.6 -25 2.6 -19 Z" fill="#3a4157" stroke="#2a3040" stroke-width="1"/></g></svg>'; }
-  function eyedrop(done) {
+  function eyedrop(done, start, onEnd) {
     if (window.EyeDropper) {
       closePop();
-      new window.EyeDropper().open().then(function (r) { done(r.sRGBHex.toLowerCase()); }, function () {});
-      return;
+      new window.EyeDropper().open().then(function (r) { done(r.sRGBHex.toLowerCase()); if (onEnd) onEnd(); }, function () { if (onEnd) onEnd(); });
+      return { cancel: function () {} };
     }
-    closePop(); toast('按住畫面並拖曳，提筆即吸取顏色');
-    var b = $('#base'), L = null, pid = null;
+    closePop(); if (!start) toast('按住畫面並拖曳，提筆即吸取顏色');
+    var b = $('#base'), L = null, pid = null, t0 = now(), armed = false, ended = false;
     function sample(e) {
       var lp = toLocal(e.clientX, e.clientY), px = Math.round((lp.x + OV) * dpr), py = Math.round((lp.y + OV) * dpr), bc = b.getContext('2d'), Z = 15, hz = 7, S = 150, cs = S / Z;
       px = clamp(px, 0, b.width - 1); py = clamp(py, 0, b.height - 1);
@@ -2671,14 +2754,25 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       L.dot.style.left = x - 7 + 'px'; L.dot.style.top = y - 7 + 'px';
       L.hex = hex;
     }
-    function end(ok) {
+    function clean() {
       document.removeEventListener('pointermove', mv, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', cn, true);
-      var hx = L && L.hex; if (L) { L.el.remove(); L.dot.remove(); L = null; }
+      if (L) { L.el.remove(); L.dot.remove(); L = null; }
+    }
+    function finish(ok) {
+      var hx = L && L.hex; clean(); document.removeEventListener('pointerdown', onDown, true);
       if (ok && hx) { done(hx); toast('已取得 ' + hx.toUpperCase()); }
+      if (!ended) { ended = true; if (onEnd) onEnd(); }
     }
     function mv(e) { if (L && e.pointerId === pid) { e.preventDefault(); sample(e); } }
-    function up(e) { if (e.pointerId === pid) { e.preventDefault(); e.stopPropagation(); end(true); } }
-    function cn(e) { if (e.pointerId === pid) end(false); }
+    function up(e) {
+      if (e.pointerId !== pid) return;
+      e.preventDefault(); e.stopPropagation();
+      if (start && !armed && now() - t0 < 260 && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < 9) {
+        clean(); armed = true; toast('按住畫面並拖曳，提筆即吸取顏色'); document.addEventListener('pointerdown', onDown, true); return;
+      }
+      finish(true);
+    }
+    function cn(e) { if (e.pointerId === pid) finish(false); }
     function onDown(e) {
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
       document.removeEventListener('pointerdown', onDown, true); pid = e.pointerId;
@@ -2691,7 +2785,21 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       document.body.append(dot, el); L = { el: el, cv: cv, sw: sw, tx: tx, rgb: rgb, dot: dot, hex: null }; sample(e);
       document.addEventListener('pointermove', mv, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', cn, true);
     }
-    document.addEventListener('pointerdown', onDown, true);
+    if (start) onDown(start); else document.addEventListener('pointerdown', onDown, true);
+    return { cancel: function () { document.removeEventListener('pointerdown', onDown, true); finish(false); } };
+  }
+  function kindGrid(get, set) {
+    var g = h('div', { class: 'kgrid' });
+    PENKINDS.forEach(function (k) {
+      var cv = h('canvas', { width: 220, height: 64 }), c = cv.getContext('2d'), pts = [], i;
+      for (i = 0; i <= 44; i++) { var t = i / 44; pts.push([8 + t * 94, 16 + Math.sin(t * Math.PI * 2) * 7, 0.25 + 0.7 * Math.sin(t * Math.PI)]); }
+      c.setTransform(2, 0, 0, 2, 0, 0);
+      var col = CV.dark ? '#eceee9' : '#1b2420';
+      drawStroke(c, { tool: 'pen', kind: k[0], color: col, w: k[0] === 'crayon' || k[0] === 'marker' || k[0] === 'spray' ? 5 : 3, dash: 'solid', pr: true, tl: 0, al: 1, ro: 0, pts: pts });
+      var b = h('button', { type: 'button', class: 'kb', 'aria-pressed': String(get() === k[0]), 'data-v': k[0], onclick: function () { set(k[0]); syncUI(); repop(); } }, cv, h('span', { text: k[1] }));
+      g.append(b);
+    });
+    return g;
   }
   function segRow(list, get, set) {
     var row = h('div', { class: 'seg' });
@@ -2729,10 +2837,22 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       var r = (SET.recent || []).filter(function (x) { return x !== c; }); r.unshift(c); SET.recent = r.slice(0, 6); saveSettings(); buildSw();
     }, 600);
   }
-  function setCurColor(v) {
+  var favT = null;
+  function updFavUI() {
+    document.querySelectorAll('.favrow .sw').forEach(function (b) {
+      var i = +b.dataset.i, c = favs()[i], cu = curColor(); b.dataset.c = c; b.firstChild.style.setProperty('--c', c === INK && CV.dark ? '#eceee9' : c);
+      b.setAttribute('aria-pressed', String(SET.favSel === i && c === cu));
+    });
+    buildSw();
+  }
+  function setCurColor(v, nolink) {
     noteRecent(v);
+    if (!nolink) {
+      var pv0 = curColor();
+      if (SET.favSel >= 0 && favs()[SET.favSel] === pv0) { favs()[SET.favSel] = v; clearTimeout(favT); favT = setTimeout(saveSettings, 300); } else SET.favSel = -1;
+    }
     if (A.tool === 'select' && A.sel.length) setSelStyle({ color: v }); else TS[colorKey()].color = v;
-    syncColorBtn();
+    syncColorBtn(); updFavUI();
   }
   function syncColorBtn() {
     var b = $('#colorBtn'); if (!b) return; var c = curColor();
@@ -2750,6 +2870,44 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     function hx(q) { var t = Math.round((q + m) * 255).toString(16); return t.length < 2 ? '0' + t : t; }
     return '#' + hx(r) + hx(g) + hx(b);
   }
+  function hslHex(hh, ss, ll) {
+    var c = (1 - Math.abs(2 * ll - 1)) * ss, x = c * (1 - Math.abs((hh / 60) % 2 - 1)), m = ll - c / 2, r = 0, g = 0, b = 0, k = Math.floor(hh / 60) % 6;
+    if (k === 0) { r = c; g = x; } else if (k === 1) { r = x; g = c; } else if (k === 2) { g = c; b = x; } else if (k === 3) { g = x; b = c; } else if (k === 4) { r = x; b = c; } else { r = c; b = x; }
+    function q(v) { var t = Math.round((v + m) * 255).toString(16); return t.length < 2 ? '0' + t : t; }
+    return '#' + q(r) + q(g) + q(b);
+  }
+  function colorGrid(cur) {
+    var g = h('div', { class: 'cgrid' }), LS = [0.95, 0.88, 0.79, 0.69, 0.59, 0.5, 0.41, 0.32, 0.22, 0.12], r, c;
+    cur = (cur || '').toLowerCase();
+    for (r = 0; r < LS.length; r++) for (c = 0; c <= 12; c++) {
+      var hx = c === 0 ? hslHex(0, 0, 1 - r / (LS.length - 1)) : hslHex((c - 1) * 30 + 2, 0.9, LS[r]);
+      g.append(h('button', { type: 'button', class: 'cg', 'data-c': hx, 'aria-label': hx, 'aria-pressed': String(hx === cur), style: '--c:' + hx, onclick: (function (hx) { return function () { setCurColor(hx); syncUI(); repop(); }; })(hx) }));
+    }
+    return g;
+  }
+  function favs() { if (!Array.isArray(SET.fav) || SET.fav.length < 5) SET.fav = ['#1b2420', '#e03131', '#2f9e44', '#1971c2', '#f08c00']; return SET.fav; }
+  function favRow() {
+    var row = h('div', { class: 'nchips favrow' }), cur = curColor();
+    favs().forEach(function (c, i) {
+      var b = h('button', { type: 'button', class: 'sw', 'data-c': c, 'data-i': i, 'aria-label': '常用色 ' + (i + 1), 'aria-pressed': String(SET.favSel === i && c === cur), onclick: function () { SET.favSel = i; saveSettings(); setCurColor(c, true); syncUI(); repop(); } }, h('i'));
+      b.firstChild.style.setProperty('--c', c === INK && CV.dark ? '#eceee9' : c); row.append(b);
+    });
+    return row;
+  }
+  function styleSliders(out) {
+    var key = colorKey(), selMode = A.tool === 'select' && A.sel.length, so = selMode ? selObjs()[0] : null;
+    if (!(selMode ? so && (T(so) === 'stroke' || T(so) === 'shape' || T(so) === 'text' || T(so) === 'icon') : (key === 'pen' || key === 'hl' || key === 'shape'))) return;
+    function gv(k, d) { var v = selMode ? (so && so[k]) : TS[key][k]; return v == null ? d : v; }
+    function sv(k, v) { if (selMode) { var pt = {}; pt[k] = v; setSelStyle(pt); } else TS[key][k] = v; }
+    var strokeLike = selMode ? so && T(so) === 'stroke' : (key === 'pen' || key === 'hl'), prv = null;
+    function ch() { if (prv) prv.repaint(); }
+    if (strokeLike) {
+      prv = prevCanvas(function (cx) { drawStroke(cx, { tool: (selMode ? so.tool : key) === 'hl' ? 'hl' : 'pen', kind: selMode ? so.kind : TS.pen.kind, color: curColor(), w: Math.min(8, Math.max(3, gv('w', 3))), dash: 'solid', al: gv('al', 1), ro: gv('ro', 0), pr: true, pts: samplePts() }); });
+      out.push(prv);
+    }
+    out.push(lbl('不透明度'), sliderRow(10, 100, 5, function () { return Math.round(gv('al', 1) * 100); }, function (v) { sv('al', v / 100); }, ch, function (v) { return v + '%'; }));
+    if (strokeLike) out.push(lbl('粗糙度（顆粒感）'), sliderRow(0, 100, 5, function () { return Math.round(gv('ro', 0) * 100); }, function (v) { sv('ro', v / 100); }, ch, function (v) { return v + '%'; }));
+  }
   function colorPanel() {
     var cur = curColor(), hsv = hexToHsv(/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#1b2420'), out = [];
     var strip = h('div', { class: 'hstrip' }), i;
@@ -2759,12 +2917,9 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
         strip.append(h('button', { type: 'button', class: 'hue', 'data-c': hx, 'aria-label': '色相 ' + hue, 'aria-pressed': String(Math.abs(hsv.h - hue) < 10 && hsv.s > 0.4 && hsv.v > 0.5), style: '--c:' + hx, onclick: function () { setCurColor(hx); syncUI(); repop(); } }));
       })(i * 20);
     }
-    var nch = h('div', { class: 'nchips' });
-    [[INK, '黑'], ['#495057', '深灰'], ['#868e96', '灰'], ['#ced4da', '淺灰'], ['#ffffff', '白']].forEach(function (x) {
-      var b = h('button', { type: 'button', class: 'sw', 'data-c': x[0], 'aria-label': x[1], 'aria-pressed': String(cur === x[0]), onclick: function () { setCurColor(x[0]); syncUI(); repop(); } }, h('i'));
-      b.firstChild.style.setProperty('--c', x[0] === INK && CV.dark ? '#eceee9' : x[0]); nch.append(b);
-    });
-    out.push(strip, nch);
+    var page = SET.cpage || 0;
+    out.push(favRow(), segRow([[0, '色塊'], [1, '色環']], function () { return SET.cpage || 0; }, function (v) { SET.cpage = v; saveSettings(); }));
+    if (page === 0) out.push(colorGrid(cur)); else out.push(strip);
     var SZ = 260, CX = 130, OR = 124, RW = 22, IR = OR - RW, HALF = Math.floor((IR - 8) / Math.SQRT2), cv = h('canvas', { class: 'wheel', width: SZ * 2, height: SZ * 2 }), cx = cv.getContext('2d');
     var read = h('div', { class: 'hsvread' });
     function paint() {
@@ -2801,7 +2956,8 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     cv.addEventListener('pointermove', function (e) { if (mode) { e.preventDefault(); upd(e); } });
     function up() { if (mode) { mode = null; syncUI(); } }
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    paint(); out.push(cv, read);
+    paint(); if (page === 1) out.push(cv, read);
+    styleSliders(out);
     return out;
   }
   function popContent(id) {
@@ -2809,8 +2965,8 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     var out = [], pv;
     if (id === 'pen') {
       var c = TS.pen;
-      pv = prevCanvas(function (cx) { drawStroke(cx, { tool: 'pen', kind: c.kind, color: c.color, w: c.w, dash: c.dash, pr: true, pts: samplePts() }); });
-      out.push(lbl('筆種'), segRow(PENKINDS, function () { c.kind = TS.pen.kind; return c.kind; }, function (v) { c.kind = v; }));
+      pv = prevCanvas(function (cx) { drawStroke(cx, { tool: 'pen', kind: c.kind, color: c.color, w: c.w, dash: c.dash, al: c.al, ro: c.ro, pr: true, pts: samplePts() }); });
+      out.push(lbl('筆種'), kindGrid(function () { return TS.pen.kind; }, function (v) { c.kind = v; }));
       out.push(lbl('粗細')); sizeBlock(c, 'pen', 0.5, 20, pv).forEach(function (x) { out.push(x); }); out.push(pv);
       out.push(lbl('線條'), segRow(DASHES, function () { return c.dash; }, function (v) { c.dash = v; }));
       out.push(lbl('平滑'), sliderRow(0, 1, 0.1, function () { return SET.smooth; }, function (v) { SET.smooth = v; }, null, function (v) { return Math.round(v * 100) + '%'; }));
@@ -2818,7 +2974,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       out.push(lbl('常用筆'), presetRow());
     } else if (id === 'hl') {
       var hc = TS.hl;
-      pv = prevCanvas(function (cx) { drawStroke(cx, { tool: 'hl', color: hc.color, w: hc.w, dash: hc.dash, pts: samplePts() }); });
+      pv = prevCanvas(function (cx) { drawStroke(cx, { tool: 'hl', color: hc.color, w: hc.w, dash: hc.dash, al: hc.al, ro: hc.ro, pts: samplePts() }); });
       out.push(lbl('粗細')); sizeBlock(hc, 'hl', 4, 48, pv).forEach(function (x) { out.push(x); }); out.push(pv);
       out.push(lbl('線條'), segRow(DASHES, function () { return hc.dash; }, function (v) { hc.dash = v; }));
     } else if (id === 'eraser') {
@@ -2864,7 +3020,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
       var f = selObjs()[0] || {}, st = { color: f.color || INK, w: f.w || 2, dash: f.dash || 'solid', kind: f.kind || 'ball' };
       out.push(lbl('粗細'), sliderRow(0.5, 24, 0.5, function () { return st.w; }, function (v) { st.w = v; }, function () { setSelStyle({ w: st.w }); }));
       out.push(lbl('線條'), segRow(DASHES, function () { return st.dash; }, function (v) { st.dash = v; setSelStyle({ dash: v }); }));
-      if (selObjs().some(function (o) { return T(o) === 'stroke' && o.tool === 'pen'; })) out.push(lbl('筆種'), segRow(PENKINDS, function () { return st.kind; }, function (v) { st.kind = v; setSelStyle({ kind: v }); }));
+      if (selObjs().some(function (o) { return T(o) === 'stroke' && o.tool === 'pen'; })) out.push(lbl('筆種'), kindGrid(function () { return st.kind; }, function (v) { st.kind = v; setSelStyle({ kind: v }); }));
     } else if (id === 'selcolor') {
       out.push(lbl('把選取的物件改成'), colorRow(PALETTE, function () { return null; }, function (v) { setSelColor(v); }, false));
     }
