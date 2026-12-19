@@ -1921,13 +1921,13 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
   /* smart alignment: the canvas clings to every 90 degrees while the fingers are within 3 degrees of it */
   function magRot() {
     var q = Math.round(RG.raw / (Math.PI / 2)) * Math.PI / 2;
-    setRot(Math.abs(RG.raw - q) < 1 * Math.PI / 180 ? q : RG.raw);
+    setRot(Math.abs(RG.raw - q) < 2 * Math.PI / 180 ? q : RG.raw);
   }
   function snapRot() {
     if (!RG.on) { RG = { acc: 0, on: false }; return; }
     RG = { acc: 0, on: false };
     var q = Math.round(ROT / (Math.PI / 2)) * Math.PI / 2;
-    if (Math.abs(ROT - q) < 1 * Math.PI / 180) {
+    if (Math.abs(ROT - q) < 2 * Math.PI / 180) {
       var er = edBox(), cx = er.left + er.width / 2, cy = er.top + er.height / 2, p = toLocal(cx, cy), wx = (p.x - view.x) / view.s, wy = (p.y - view.y) / view.s;
       setRot(q); anchorView(wx, wy, cx, cy); sched(true);
     }
@@ -1969,7 +1969,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 42 版';
+  var APP_VER = '第 43 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -2122,6 +2122,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (hadPop && A.tool === 'icon') return;
     var t = e.pointerType;
     if (stylusLike(e)) { t = 'pen'; STYID = e.pointerId; dlog('  small touch contact -> treated as pen'); }
+    if (t === 'pen' && A.tool === 'pan') { setTool(A.prevTool && A.prevTool !== 'pan' ? A.prevTool : 'pen'); toast('筆優先：已從移動畫面切回書寫'); }   /* the pen always writes, even if the hand/pan tool was triggered by accident */
     STAT.down[t] = (STAT.down[t] || 0) + 1;
     dlog('down   ' + t + '#' + e.pointerId + (e.width > 1 ? '  size ' + Math.round(e.width) + 'x' + Math.round(e.height) : ''));
     if (A.tool === 'pan') {
