@@ -1969,7 +1969,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     if (last && last[3] && SET.smooth > 0) tl = last[3] + (tl - last[3]) * 0.5;
     pts.push([Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100, Math.round(pr * 1000) / 1000].concat(tl > 0.01 ? [Math.round(tl * 100) / 100] : []));
   }
-  var APP_VER = '第 43 版';
+  var APP_VER = '第 44 版';
   async function forceUpdate() {
     toast('正在更新…');
     try {
@@ -2113,10 +2113,14 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
     sched(false);
   }
 
+  /* diagnostics: log every pointer that reaches the page, so a pen that never arrives is visible */
+  ['pointerdown', 'pointerup', 'pointercancel'].forEach(function (nm) {
+    document.addEventListener(nm, function (e) { if (e.pointerType === 'pen' || nm === 'pointercancel') dlog('raw ' + nm.slice(7) + ' ' + e.pointerType + '#' + e.pointerId + ' -> ' + ((e.target && (e.target.id || e.target.tagName)) || '?') + (gesture ? ' [gesture active]' : '')); }, true);
+  });
   live.addEventListener('pointerdown', function (e) {
     if (!A.note) return;
     e.preventDefault();
-    if (drawerTab !== null) { closeDrawer(); return; }
+    if (drawerTab !== null) { dlog('  down only closed the drawer'); closeDrawer(); return; }
     if (popFor && now() - popOpenT < (e.pointerType === 'touch' ? 900 : 350)) { dlog('pop: stray ' + e.pointerType + ' down ignored'); e.preventDefault(); return; }   /* a stray pointer right after the pop opened must not close it */
     var hadPop = !!popFor; closePop();
     if (hadPop && A.tool === 'icon') return;
@@ -2316,6 +2320,7 @@ body.dropping #live { outline: 3px dashed var(--accent); outline-offset: -6px; }
 
   function finish(e, cancelled) {
     var inT = tpos.delete(e.pointerId);
+    if (inT) dlog((cancelled ? 'cancel ' : 'up     ') + e.pointerType + '#' + e.pointerId + '  (finger gesture contact)');
     if (inT && gesture) {
       if (tpos.size === 0) {
         gesture = false; g = null; dirty(); snapRot();
